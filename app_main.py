@@ -36,7 +36,9 @@ try:
                                    QFormLayout, QGroupBox, QHBoxLayout, QLabel,
                                    QMainWindow, QPushButton, QScrollArea, QSlider,
                                    QTextEdit, QVBoxLayout, QWidget, QFileDialog, QDialog,
-                                   QDialogButtonBox, QTableWidget, QTableWidgetItem, QHeaderView)
+                                   QDialogButtonBox, QTableWidget, QTableWidgetItem, QHeaderView,
+                                   QTabWidget, QSplitter, QFrame)
+    from src.ui_widgets import SpaciousComboBox as QComboBox
     QT_OK = True
 except Exception:  # pragma: no cover
     QT_OK = False
@@ -106,260 +108,312 @@ class MainWindow(QMainWindow):
         self.fallback_note = ""
         self._log_tick = 0
         self._preview_age = 0.0
-        self.setWindowTitle("视觉控制台 · 多游戏模型库")
         self._import_process = None
+        self.setWindowTitle("视觉控制台 · 多游戏模型库")
+        self.setMinimumSize(1120, 720)
         self.setStyleSheet("""
             QWidget { background:#101725; color:#e1e8f2; font-size:12px; }
-            QGroupBox { border:1px solid #30425a; border-radius:9px; margin-top:14px; padding:12px 8px 6px; font-weight:600; }
-            QGroupBox::title { subcontrol-origin:margin; left:12px; color:#79d9c4; }
-            QPushButton { background:#22344c; border:1px solid #385473; border-radius:6px; padding:7px; }
+            QLabel { background:transparent; }
+            QFrame#toolbar { background:#152031; border:1px solid #2c4059; border-radius:10px; }
+            QLabel#brand { color:#e6f4ff; font-size:20px; font-weight:600; }
+            QLabel#caption { color:#97adc7; font-size:11px; }
+            QGroupBox { border:1px solid #30425a; border-radius:9px; margin-top:12px; padding:18px 12px 12px; font-weight:600; }
+            QGroupBox::title { subcontrol-origin:margin; left:14px; color:#79d9c4; }
+            QPushButton { background:#22344c; border:1px solid #385473; border-radius:6px; padding:9px 14px; min-height:18px; }
             QPushButton:hover { background:#304d68; }
             QPushButton:disabled { color:#708096; background:#172131; }
-            QComboBox,QDoubleSpinBox,QTextEdit { background:#152235; border:1px solid #30455f; padding:4px; border-radius:4px; }
-            QComboBox QAbstractItemView { background:#152235; selection-background-color:#2a5b5a; }
-            QScrollArea { border:0; }
-            QSlider::groove:horizontal { height:4px; background:#30445c; }
-            QSlider::sub-page:horizontal { background:#65d5be; }
-            QSlider::handle:horizontal { width:13px; margin:-5px 0; border-radius:6px; background:#95e9d7; }
+            QPushButton#primary { background:#62cfb9; color:#102a27; border-color:#62cfb9; font-weight:600; }
+            QPushButton#danger { background:#3a242e; color:#f2b2c1; border-color:#784255; }
+            QComboBox { background:#17263a; border:1px solid #3a506c; padding:7px 12px; padding-right:32px; border-radius:6px; }
+            QComboBox:hover,QComboBox:focus { border-color:#65c8b4; }
+            QComboBox::drop-down { subcontrol-origin:padding; subcontrol-position:top right; width:28px; border-left:1px solid #334a64; }
+            QComboBox QAbstractItemView { background:#172333; border:1px solid #49617b; padding:5px; outline:0; }
+            QDoubleSpinBox { background:#17263a; border:1px solid #3a506c; border-radius:6px; padding:7px 9px; min-height:20px; }
+            QTextEdit { background:#121d2d; border:1px solid #2f425b; border-radius:7px; padding:12px; font-size:12px; }
+            QTabWidget::pane { border:1px solid #2c4059; border-radius:8px; padding:4px; }
+            QTabBar::tab { background:#162236; color:#9fb2cb; padding:12px 15px; border:0; margin:0 3px 4px 0; border-radius:6px; }
+            QTabBar::tab:selected { color:#84e0cb; background:#203c43; }
+            QTabBar::tab:hover { background:#263b50; }
+            QSlider::groove:horizontal { height:4px; background:#30445c; border-radius:2px; }
+            QSlider::sub-page:horizontal { background:#65d5be; border-radius:2px; }
+            QSlider::handle:horizontal { width:14px; margin:-6px 0; border-radius:7px; background:#95e9d7; }
+            QSplitter::handle { background:#101725; width:12px; }
+            QToolTip { color:#ecf8ff; background:#22364b; border:1px solid #58758d; padding:8px; }
         """)
-
-        # ---- 窗口自适应：不要超出屏幕 ----
         screen = QGuiApplication.primaryScreen()
         avail = screen.availableGeometry() if screen else None
-        max_w = int(avail.width() * 0.96) if avail else 1440
-        max_h = int(avail.height() * 0.94) if avail else 900
-        self.resize(min(1460, max_w), min(940, max_h))
-
+        self.resize(min(1520, int(avail.width() * .96)) if avail else 1440,
+                    min(960, int(avail.height() * .94)) if avail else 900)
         central = QWidget()
-        root = QHBoxLayout(central)
-        root.setContentsMargins(6, 6, 6, 6)
+        root = QVBoxLayout(central)
+        root.setContentsMargins(16, 14, 16, 12)
+        root.setSpacing(14)
         self.setCentralWidget(central)
-
-        # ---- 左：预览 ----
-        left = QVBoxLayout()
-        self.view = QLabel("正在启动…")
-        self.view.setAlignment(Qt.AlignCenter)
-        self.view.setStyleSheet("background:#101010;color:#888")
-        self.view.setMinimumSize(480, 270)
-        left.addWidget(self.view, 1)
-        self.status = QLabel("—")
-        self.status.setWordWrap(True)
-        self.status.setStyleSheet("font-size:12px")
-        left.addWidget(self.status)
-        root.addLayout(left, 3)
-
-        # ---- 右：控制 ----
-        panel = QVBoxLayout()
-        panel.setSpacing(6)
-
-        run_box = QGroupBox("运行")
-        rf = QFormLayout(run_box)
-        self.cb_capture = QComboBox()
-        for k in ("bridge", "mock", "uvc", "replay", "dxcam"):
-            self.cb_capture.addItem(CAPTURE_CN[k], k)
-        self._select_by_data(self.cb_capture,
-                             cfg.get_path("capture.backend", "bridge"))
-        self.cb_detect = QComboBox()
-        for k in ("onnx", "mock", "yolo"):
-            self.cb_detect.addItem(DETECT_CN[k], k)
-        self._select_by_data(self.cb_detect, cfg.get_path("detect.backend", "onnx"))
-
-        self.registry = models_mod.load(cfg.get_path("detect.registry",
-                                                     "models/registry.yaml"))
-        self.cb_model = QComboBox()
+        self.toolbar = QFrame()
+        self.toolbar.setObjectName("toolbar")
+        top = QHBoxLayout(self.toolbar)
+        top.setContentsMargins(18, 12, 18, 12)
+        identity = QVBoxLayout()
+        title = QLabel("视觉控制台")
+        title.setObjectName("brand")
+        subtitle = QLabel("实时预览 · 独立参数模块")
+        subtitle.setObjectName("caption")
+        identity.addWidget(title)
+        identity.addWidget(subtitle)
+        top.addLayout(identity)
+        top.addStretch()
+        top.addWidget(QLabel("当前游戏"))
+        self.registry = models_mod.load(cfg.get_path("detect.registry", "models/registry.yaml"))
         self.cb_game = QComboBox()
+        self.cb_game.setMinimumWidth(260)
         for game in load_games():
             count = len(self.registry.for_game(game.id))
-            self.cb_game.addItem(f"{game.name} · {count} 个模型" + (" · 待导入" if count == 0 else ""), game.id)
+            self.cb_game.addItem(f"{game.name} · {count} 个模型", game.id)
         self._select_by_data(self.cb_game, cfg.get_path("game.id", "delta_force"))
-        self.lbl_game = QLabel()
-        self.lbl_game.setWordWrap(True)
-        self.lbl_game.setStyleSheet("color:#a4b8cc;font-size:11px")
-        rf.addRow("游戏分类", self.cb_game)
-        rf.addRow(self.lbl_game)
-        self.refresh_models()
-
-        rf.addRow("画面来源", self.cb_capture)
-        rf.addRow("检测方式", self.cb_detect)
-        rf.addRow("所属模型", self.cb_model)
-
-        row1 = QHBoxLayout()
-        self.btn_apply_model = QPushButton("应用模型")
-        self.btn_export_cfg = QPushButton("导出该模型配置")
-        self.btn_apply_model.clicked.connect(self.apply_model)
-        self.btn_export_cfg.clicked.connect(self.export_model_cfg)
-        row1.addWidget(self.btn_apply_model)
-        row1.addWidget(self.btn_export_cfg)
-        rf.addRow(row1)
-        row_import = QHBoxLayout()
-        self.btn_import = QPushButton("导入 ONNX 模型")
-        self.btn_roles = QPushButton("确认类别映射")
-        self.btn_import.clicked.connect(self.import_model_dialog)
-        self.btn_roles.clicked.connect(self.edit_model_roles)
-        row_import.addWidget(self.btn_import)
-        row_import.addWidget(self.btn_roles)
-        rf.addRow(row_import)
-        self.btn_rankings = QPushButton("查看分游戏排行榜 / 体检结果")
-        self.btn_rankings.clicked.connect(self.show_rankings)
-        rf.addRow(self.btn_rankings)
-        self.btn_save_cfg = QPushButton("保存当前游戏与参数")
-        self.btn_save_cfg.clicked.connect(self.save_configuration)
-        rf.addRow(self.btn_save_cfg)
-
-        row2 = QHBoxLayout()
+        top.addWidget(self.cb_game)
         self.btn_start = QPushButton("启动")
+        self.btn_start.setObjectName("primary")
         self.btn_stop = QPushButton("停止")
         self.btn_pause = QPushButton("暂停 / 继续")
+        self.btn_emergency = QPushButton("急停")
+        self.btn_emergency.setObjectName("danger")
         self.btn_start.clicked.connect(self.start_pipe)
         self.btn_stop.clicked.connect(self.stop_pipe)
         self.btn_pause.clicked.connect(self.toggle_pause)
-        for b in (self.btn_start, self.btn_stop, self.btn_pause):
-            row2.addWidget(b)
-        rf.addRow(row2)
+        self.btn_emergency.clicked.connect(self.emergency_stop)
+        for button in (self.btn_start, self.btn_stop, self.btn_pause, self.btn_emergency):
+            top.addWidget(button)
+        root.addWidget(self.toolbar)
 
-        self.btn_perm = QPushButton("检查采集卡与权限")
-        self.btn_perm.clicked.connect(self.check_capture)
-        rf.addRow(self.btn_perm)
+        splitter = QSplitter(Qt.Horizontal)
+        preview = QWidget()
+        left = QVBoxLayout(preview)
+        left.setContentsMargins(0, 0, 0, 0)
+        preview_title = QLabel("实时预览")
+        preview_title.setStyleSheet("font-size:15px;font-weight:600;color:#bcd3e6")
+        left.addWidget(preview_title)
+        self.view = QLabel("请选择来源与模型，或使用模拟画面预览")
+        self.view.setAlignment(Qt.AlignCenter)
+        self.view.setStyleSheet("background:#0b111b;color:#8095af;border:1px solid #273b51;border-radius:9px")
+        self.view.setMinimumSize(380, 260)
+        left.addWidget(self.view, 1)
+        caption = QLabel("预览常驻；切换右侧模块不会重新加载模型。切换游戏会停止输出。")
+        caption.setWordWrap(True)
+        caption.setObjectName("caption")
+        left.addWidget(caption)
+        splitter.addWidget(preview)
+        self.settings_tabs = QTabWidget()
+        self.settings_tabs.setMinimumWidth(510)
+        self.settings_tabs.setDocumentMode(False)
+        splitter.addWidget(self.settings_tabs)
+        splitter.setStretchFactor(0, 6)
+        splitter.setStretchFactor(1, 5)
+        splitter.setSizes([780, 620])
+        root.addWidget(splitter, 1)
 
-        self.chk_sim = QCheckBox("模拟按住触发键（没有全局热键时用）")
-        self.chk_trigger = QCheckBox("启用自动开火（triggerbot）")
-        self.chk_recoil = QCheckBox("启用后坐力补偿")
-        self.chk_trigger.setChecked(bool(cfg.get_path("trigger.enable", False)))
-        self.chk_recoil.setChecked(bool(cfg.get_path("recoil.enable", False)))
-        self.chk_trigger.toggled.connect(self.toggle_trigger)
-        self.chk_recoil.toggled.connect(self.toggle_recoil)
-        rf.addRow(self.chk_sim)
-        rf.addRow(self.chk_trigger)
-        rf.addRow(self.chk_recoil)
-        panel.addWidget(run_box)
+        def page():
+            widget = QWidget()
+            layout = QVBoxLayout(widget)
+            layout.setContentsMargins(16, 16, 16, 16)
+            layout.setSpacing(14)
+            return widget, layout
 
-        # ---- 行为档位 ----
-        beh_box = QGroupBox("武器方案 / 行为档位")
-        bf = QFormLayout(beh_box)
-        self.lbl_modes = QLabel(weapons.summary())
-        self.lbl_modes.setWordWrap(True)
-        self.lbl_modes.setStyleSheet("color:#a4b8cc;font-size:11px")
-        bf.addRow("两种模式", self.lbl_modes)
-        row_sim = QHBoxLayout()
-        self.cb_sim_mode = QComboBox()
-        self.cb_sim_mode.addItem("步枪", "rifle")
-        self.cb_sim_mode.addItem("狙击", "sniper")
-        row_sim.addWidget(QLabel("模拟模式（无热键时）"))
-        row_sim.addWidget(self.cb_sim_mode)
-        self.cb_sim_mode.currentIndexChanged.connect(self.change_sim_mode)
-        bf.addRow(row_sim)
-
-        self.cb_profile = QComboBox()
-        for key, cn in PROFILE_CHOICES:
-            self.cb_profile.addItem(cn, key)
-        self._select_by_data(self.cb_profile,
-                             cfg.get_path("humanize.profile", "conservative"))
-        self.cb_profile.currentIndexChanged.connect(self.apply_profile)
-        bf.addRow("档位", self.cb_profile)
-        self.lbl_profile = QLabel("")
-        self.lbl_profile.setWordWrap(True)
-        self.lbl_profile.setStyleSheet("color:#a4b8cc;font-size:11px")
-        bf.addRow(self.lbl_profile)
-
-        self.cb_zoom = QComboBox()
-        for cn, val in ZOOM_CHOICES:
-            self.cb_zoom.addItem(cn, val)
-        self._select_by_data(self.cb_zoom, cfg.get_path("ads.force_zoom", "") or "")
-        self.cb_zoom.currentIndexChanged.connect(self.apply_zoom_force)
-        bf.addRow("开镜档位", self.cb_zoom)
-        panel.addWidget(beh_box)
-
-        # ---- 状态（放在参数前面，保证一屏可见） ----
-        info_box = QGroupBox("状态")
-        ib = QVBoxLayout(info_box)
-        self.lbl_info = QLabel("—")
-        self.lbl_info.setStyleSheet("font-size:11px")
-        self.lbl_info.setAlignment(Qt.AlignTop | Qt.AlignLeft)
-        ib.addWidget(self.lbl_info)
-        legend = QLabel(
-            "名词说明：\n"
-            "· 端到端延迟＝帧龄＋推理＋选靶＋行为＋下发＋游戏一帧（不含采集卡内部处理）\n"
-            "· 修正次数＝每秒真正发出多少次鼠标修正，受行为档位上限约束\n"
-            "· 处理速度＝每秒能处理多少帧，由模型推理速度决定\n"
-            "· 帧龄＝这一帧采到后放了多久才轮到处理\n"
-            "· 死区＝误差小于它就不动，用来吃掉框抖动；迟滞＝进/出用不同阈值\n"
-            "· 拉枪限速＝每秒最多移动多少像素，越低越像人、越慢\n"
-            "· 灵敏度（计数/像素）＝屏幕上移动 1 像素需要鼠标发多少个计数"
-        )
-        legend.setWordWrap(True)
-        legend.setStyleSheet("color:#91a6c0;font-size:10px")
-        ib.addWidget(legend)
-        panel.addWidget(info_box, 1)
-
-        # ---- 参数 ----
-        tune_box = QGroupBox("参数　（✔ 已实测＝用你的对局素材验证过；○ 待验证＝仍是默认值）")
-        tf = QFormLayout(tune_box)
-        self.sliders: dict[str, tuple[QSlider, QDoubleSpinBox]] = {}
+        aim_page, aim_layout = page()
+        self.aim_tabs = QTabWidget()
+        aim_layout.addWidget(self.aim_tabs)
+        self.settings_tabs.addTab(aim_page, "瞄准参数")
+        groups = {}
+        for key, name in (("target", "选靶"), ("tracking", "跟枪"),
+                          ("sensitivity", "灵敏度"), ("preset", "方案 / 开镜")):
+            widget, layout = page()
+            self.aim_tabs.addTab(widget, name)
+            groups[key] = layout
+        self.sliders = {}
         for name, path, lo, hi, step, dp, tip in SLIDERS:
-            row = QHBoxLayout()
-            sl = QSlider(Qt.Horizontal)
-            sl.setRange(0, 1000)
+            category = ("sensitivity" if path.startswith("aim.sens.") else
+                        "tracking" if path.startswith("humanize.") else "target")
+            layout = groups[category]
+            label_row = QHBoxLayout()
+            label_row.addWidget(QLabel(name))
+            label_row.addStretch()
+            measured = MEASURED.get(path)
+            badge = QLabel("实测参考" if measured else "待验证")
+            badge.setObjectName("caption")
+            label_row.addWidget(badge)
+            layout.addLayout(label_row)
+            value_row = QHBoxLayout()
+            value_row.setSpacing(16)
+            slider = QSlider(Qt.Horizontal)
+            slider.setRange(0, 1000)
             val = float(cfg.get_path(path, lo))
-            sl.setValue(self._to_slider(val, lo, hi))
+            slider.setValue(self._to_slider(val, lo, hi))
             spin = QDoubleSpinBox()
             spin.setDecimals(dp)
             spin.setRange(lo, hi)
             spin.setSingleStep(step)
             spin.setValue(val)
-            spin.setToolTip(tip)
-            sl.setToolTip(tip)
-            row.addWidget(sl, 1)
-            row.addWidget(spin)
-            measured = MEASURED.get(path)
-            mark = "✔ 已实测" if measured else "○ 待验证"
-            lbl = QLabel(f"{name}   {mark}")
-            lbl.setStyleSheet("font-size:12px")
-            spin.setToolTip((tip + "\n\n" +
-                             ("实测结论：" + measured if measured else
-                              PENDING_NOTE + "；想验证需要一段你的对局录像")))
-            sl.setToolTip(spin.toolTip())
-            lbl.setToolTip(spin.toolTip())
-            tf.addRow(lbl, row)
-            self.sliders[path] = (sl, spin)
-            sl.valueChanged.connect(lambda v, p=path, l=lo, h=hi: self._on_slider(p, v, l, h))
+            spin.setFixedWidth(100)
+            tooltip = tip + "\n\n" + (("历史实测：" + measured) if measured else PENDING_NOTE)
+            for widget in (slider, spin, badge):
+                widget.setToolTip(tooltip)
+            value_row.addWidget(slider, 1)
+            value_row.addWidget(spin)
+            layout.addLayout(value_row)
+            self.sliders[path] = (slider, spin)
+            slider.valueChanged.connect(lambda v, p=path, l=lo, h=hi: self._on_slider(p, v, l, h))
             spin.valueChanged.connect(lambda v, p=path: self._apply(p, float(v)))
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(tune_box)
-        panel.addWidget(scroll, 1)
+        for key in ("target", "tracking", "sensitivity"):
+            groups[key].addStretch()
+        note = QLabel("更改后可在下方保存。部分参数仍受武器方案预设影响，实测参考仅适用于历史三角洲样本。")
+        note.setWordWrap(True)
+        note.setObjectName("caption")
+        aim_layout.addWidget(note)
+        self.cb_profile = QComboBox()
+        for key, name in PROFILE_CHOICES:
+            self.cb_profile.addItem(name, key)
+        self._select_by_data(self.cb_profile, cfg.get_path("humanize.profile", "conservative"))
+        self.cb_profile.currentIndexChanged.connect(self.apply_profile)
+        self.lbl_profile = QLabel()
+        self.lbl_profile.setWordWrap(True)
+        self.lbl_profile.setObjectName("caption")
+        self.cb_zoom = QComboBox()
+        for name, value in ZOOM_CHOICES:
+            self.cb_zoom.addItem(name, value)
+        self._select_by_data(self.cb_zoom, cfg.get_path("ads.force_zoom", "") or "")
+        self.cb_zoom.currentIndexChanged.connect(self.apply_zoom_force)
+        self.lbl_modes = QLabel(weapons.summary())
+        self.lbl_modes.setWordWrap(True)
+        self.lbl_modes.setObjectName("caption")
+        preset = groups["preset"]
+        preset.addWidget(QLabel("行为档位"))
+        preset.addWidget(self.cb_profile)
+        preset.addWidget(self.lbl_profile)
+        preset.addWidget(QLabel("开镜档位覆盖"))
+        preset.addWidget(self.cb_zoom)
+        preset.addWidget(self.lbl_modes)
+        preset.addStretch()
 
-        # ---- 模型说明 ----
-        model_box = QGroupBox("模型说明（类别表 / 成绩 / 本机延迟）")
-        ml = QVBoxLayout(model_box)
+        model_page, model_layout = page()
+        self.settings_tabs.addTab(model_page, "模型管理")
+        self.lbl_game = QLabel()
+        self.lbl_game.setWordWrap(True)
+        self.lbl_game.setObjectName("caption")
+        model_layout.addWidget(self.lbl_game)
+        form = QFormLayout()
+        form.setSpacing(12)
+        self.cb_detect = QComboBox()
+        for key in ("onnx", "mock", "yolo"):
+            self.cb_detect.addItem(DETECT_CN[key], key)
+        self._select_by_data(self.cb_detect, cfg.get_path("detect.backend", "onnx"))
+        self.cb_model = QComboBox()
+        form.addRow("检测方式", self.cb_detect)
+        form.addRow("所选模型", self.cb_model)
+        model_layout.addLayout(form)
+        self.refresh_models()
+        actions = QHBoxLayout()
+        self.btn_apply_model = QPushButton("应用模型")
+        self.btn_apply_model.clicked.connect(self.apply_model)
+        self.btn_import = QPushButton("导入 ONNX")
+        self.btn_import.clicked.connect(self.import_model_dialog)
+        self.btn_roles = QPushButton("类别映射")
+        self.btn_roles.clicked.connect(self.edit_model_roles)
+        for button in (self.btn_apply_model, self.btn_import, self.btn_roles):
+            actions.addWidget(button)
+        model_layout.addLayout(actions)
+        extras = QHBoxLayout()
+        self.btn_rankings = QPushButton("排行榜 / 体检")
+        self.btn_rankings.clicked.connect(self.show_rankings)
+        self.btn_export_cfg = QPushButton("导出模型配置")
+        self.btn_export_cfg.clicked.connect(self.export_model_cfg)
+        extras.addWidget(self.btn_rankings)
+        extras.addWidget(self.btn_export_cfg)
+        model_layout.addLayout(extras)
         self.txt_model = QTextEdit()
         self.txt_model.setReadOnly(True)
-        self.txt_model.setStyleSheet("font-size:11px")
-        self.txt_model.setMinimumHeight(150)
-        ml.addWidget(self.txt_model)
-        self.chk_notes = QCheckBox("显示榜单原始说明全文")
+        model_layout.addWidget(self.txt_model, 1)
+        self.chk_notes = QCheckBox("显示原始说明全文")
         self.chk_notes.toggled.connect(lambda _: self.show_model())
-        ml.addWidget(self.chk_notes)
-        panel.addWidget(model_box, 2)
+        model_layout.addWidget(self.chk_notes)
 
-        right = QWidget()
-        right.setLayout(panel)
-        right.setMaximumWidth(520)
-        scroll_right = QScrollArea()
-        scroll_right.setWidgetResizable(True)
-        scroll_right.setWidget(right)
-        root.addWidget(scroll_right, 2)
+        device_page, device_layout = page()
+        self.settings_tabs.addTab(device_page, "设备与输入")
+        capture_box = QGroupBox("采集来源")
+        capture_form = QFormLayout(capture_box)
+        capture_form.setSpacing(14)
+        self.cb_capture = QComboBox()
+        for key in ("bridge", "mock", "uvc", "replay", "dxcam"):
+            self.cb_capture.addItem(CAPTURE_CN[key], key)
+        self._select_by_data(self.cb_capture, cfg.get_path("capture.backend", "bridge"))
+        capture_form.addRow("画面来源", self.cb_capture)
+        self.btn_perm = QPushButton("检查采集卡与权限")
+        self.btn_perm.clicked.connect(self.check_capture)
+        capture_form.addRow(self.btn_perm)
+        device_layout.addWidget(capture_box)
+        input_box = QGroupBox("输入与输出总开关")
+        input_layout = QVBoxLayout(input_box)
+        input_layout.setSpacing(16)
+        self.chk_sim = QCheckBox("模拟按住触发键（仅用于调试）")
+        self.cb_sim_mode = QComboBox()
+        self.cb_sim_mode.addItem("步枪", "rifle")
+        self.cb_sim_mode.addItem("狙击", "sniper")
+        self.cb_sim_mode.currentIndexChanged.connect(self.change_sim_mode)
+        input_layout.addWidget(self.chk_sim)
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(QLabel("模拟模式"))
+        mode_row.addWidget(self.cb_sim_mode, 1)
+        input_layout.addLayout(mode_row)
+        self.chk_trigger = QCheckBox("启用自动开火（总开关）")
+        self.chk_recoil = QCheckBox("启用后坐力补偿（总开关）")
+        self.chk_trigger.setChecked(bool(cfg.get_path("trigger.enable", False)))
+        self.chk_recoil.setChecked(bool(cfg.get_path("recoil.enable", False)))
+        self.chk_trigger.toggled.connect(self.toggle_trigger)
+        self.chk_recoil.toggled.connect(self.toggle_recoil)
+        input_layout.addWidget(self.chk_trigger)
+        input_layout.addWidget(self.chk_recoil)
+        device_layout.addWidget(input_box)
+        device_note = QLabel("当前页只选择来源与开关；启动和停止始终位于顶部。模拟模式不代表真实硬件已连接。")
+        device_note.setWordWrap(True)
+        device_note.setObjectName("caption")
+        device_layout.addWidget(device_note)
+        device_layout.addStretch()
 
+        state_page, state_layout = page()
+        self.settings_tabs.addTab(state_page, "运行状态")
+        state_layout.addWidget(QLabel("运行快照与分段延迟"))
+        self.lbl_info = QTextEdit()
+        self.lbl_info.setReadOnly(True)
+        self.lbl_info.setPlainText("尚未启动。启动后在这里查看帧率、推理、目标与输出统计。")
+        state_layout.addWidget(self.lbl_info, 1)
+        glossary = QLabel("软件链路延迟不含采集卡内部处理；帧龄是画面等待处理的时间。指标为运行快照，不是模型精度。")
+        glossary.setWordWrap(True)
+        glossary.setObjectName("caption")
+        state_layout.addWidget(glossary)
+
+        footer = QHBoxLayout()
+        self.status = QLabel("界面就绪 · 选择右侧模块查看和调整配置")
+        self.status.setWordWrap(True)
+        self.status.setObjectName("caption")
+        footer.addWidget(self.status, 1)
+        self.btn_save_cfg = QPushButton("保存配置")
+        self.btn_save_cfg.clicked.connect(self.save_configuration)
+        footer.addWidget(self.btn_save_cfg)
+        root.addLayout(footer)
         self.cb_model.currentIndexChanged.connect(lambda _: self.show_model())
         self.cb_game.currentIndexChanged.connect(self.change_game)
         self.show_model()
         self._update_profile_label()
-
-
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.on_tick)
         self.timer.start(16)
         if auto_start:
             QTimer.singleShot(300, self.start_pipe)
+
+    def emergency_stop(self) -> None:
+        self.chk_sim.setChecked(False)
+        if self.pipe is not None:
+            self.pipe.pause(True)
+            self.pipe._release_output()
+        self.status.setText("已急停：辅助输出暂停；检查后可显式继续或重新启动。")
 
     # ------------------------------------------------------------ 工具
     @staticmethod
@@ -459,7 +513,7 @@ class MainWindow(QMainWindow):
         for model in models:
             status = {"ready": "类别已确认", "needs_mapping": "待确认类别", "needs_metadata": "缺少类别元数据", "needs_decoder": "待适配解码"}.get(model.validation_status, "待体检")
             latency = f"{model.latency_ms:.0f}毫秒" if model.latency_ms else "未测速"
-            self.cb_model.addItem(f"{model.id} · {model.name[:20]} · {model.input_size}像素 · {latency} · {status}", model.id)
+            self.cb_model.addItem(f"{model.id} · {model.name} · {model.input_size}像素 · {latency} · {status}", model.id)
         if not models:
             self.cb_model.addItem("暂无模型，请先导入此游戏的 ONNX", None)
         self._select_by_data(self.cb_model, current)
@@ -635,6 +689,7 @@ class MainWindow(QMainWindow):
                 combo.addItem(text, role)
             self._select_by_data(combo, row.role)
             table.setCellWidget(index, 2, combo)
+            table.setRowHeight(index, 48)
             combos.append(combo)
         layout.addWidget(table)
         e2e = QCheckBox("已确认端到端输出字段为 x1,y1,x2,y2,置信度,类别")
@@ -954,6 +1009,7 @@ def main() -> int:
         print("界面组件不可用，用 --selftest 跑无界面模式")
         return 2
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
     win = MainWindow(cfg)
     win.show()
     return app.exec()
