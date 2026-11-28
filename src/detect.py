@@ -168,7 +168,11 @@ class OnnxDetector(DetectorBase):
         self.last_ms = 0.0
 
         if not self.path.exists():
-            raise FileNotFoundError(f"模型不存在: {self.path}（Mac 包里通常要自己放）")
+            raise FileNotFoundError(
+                f"模型不存在: {self.path}\n"
+                f"榜单权重不进仓库，先建软链：\n"
+                f"  ln -s \"$PWD/../三角洲模型榜单/models\" models/榜单\n"
+                f"或在界面把「检测方式」切成「模拟检测」先跑通流程")
 
         so = ort.SessionOptions()
         so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
