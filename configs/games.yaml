@@ -1,0 +1,27 @@
+schema_version: 1
+games:
+- id: delta_force
+  name: 三角洲行动
+  status: existing_models
+  model_dir: models/games/delta_force
+  replay_dir: replay/delta_force
+- id: apex
+  name: Apex 英雄
+  status: awaiting_evaluation
+  model_dir: models/games/apex
+  replay_dir: replay/apex
+- id: overwatch
+  name: 守望先锋
+  status: awaiting_evaluation
+  model_dir: models/games/overwatch
+  replay_dir: replay/overwatch
+- id: arena_breakout
+  name: 暗区突围
+  status: awaiting_evaluation
+  model_dir: models/games/arena_breakout
+  replay_dir: replay/arena_breakout
+- id: cs2
+  name: CS2
+  status: awaiting_evaluation
+  model_dir: models/games/cs2
+  replay_dir: replay/cs2

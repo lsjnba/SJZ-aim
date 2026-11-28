@@ -1,6 +1,6 @@
 """同一个录像、同一批帧，横向比模型：框得多不多、稳不稳、快不快。
 
-    .venv/bin/python tools/model_ab.py --video replay/game_xxx.mp4 --models 01 03 07
+    .venv/bin/python tools/model_ab.py --video replay/delta_force/game_xxx.mp4 --models 01 03 07
 
 没有人工标注，所以不算 recall；算的是【工程可用性】：
   * 有框帧占比 / 每帧框数 —— 漏不漏

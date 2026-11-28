@@ -36,3 +36,31 @@ docs/real_detect*.png
 docs/live_now.png
 docs/center_now.png
 docs/full_now.png
+
+# 分类后的素材也只保存在本机；不把游戏录像、权重和导入锁推到 GitHub。
+replay/**/*.mp4
+replay/**/*.mkv
+replay/**/*.mov
+replay/**/*.avi
+replay/**/*.m4v
+replay/*.local.json
+models/**/*.onnx
+models/**/*.pt
+models/**/*.pth
+models/**/*.engine
+models/**/.import-*
+models/.registry.lock
+reports/local/
+.archive/
+
+# Also ignore a local symlink to the preserved environment.
+.venv
+# 人工标注工作集、游戏画面只留本机；只提交格式说明。
+datasets/**/images/
+datasets/**/labels*.json
+datasets/**/samples.json
+
+# 本机待筛选与淘汰候选，不把原始模型包或广告说明推送。
+models/incoming/
+models/archive/
+models/benchmark.local/

@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "videos": [
+    {
+      "game_id": "delta_force",
+      "path": "replay/delta_force/game_20261128_132351.mp4",
+      "filename": "game_20261128_132351.mp4",
+      "sha256": "ded273469f4811073cfd784935eaa75f9dcdb99f1d8cb85ce801270f3f94ef4e",
+      "bytes": 69223615,
+      "fps": 60.0,
+      "frames": 960,
+      "duration_s": 16.0,
+      "width": 1920,
+      "height": 1080,
+      "labels": null,
+      "precision_status": "unlabeled",
+      "classification": "explicit_operator_game"
+    },
+    {
+      "game_id": "delta_force",
+      "path": "replay/delta_force/game_20261128_182541_p1.mp4",
+      "filename": "game_20261128_182541_p1.mp4",
+      "sha256": "a4974080e5f13bac4ebfce486ff65e2ed983b4cd959b08a0bbb5bf03d798b6e9",
+      "bytes": 1169366507,
+      "fps": 60.0,
+      "frames": 17944,
+      "duration_s": 299.067,
+      "width": 1920,
+      "height": 1080,
+      "labels": null,
+      "precision_status": "unlabeled",
+      "classification": "explicit_operator_game"
+    },
+    {
+      "game_id": "delta_force",
+      "path": "replay/delta_force/game_20261128_183041_p2.mp4",
+      "filename": "game_20261128_183041_p2.mp4",
+      "sha256": "cbf7bf62bc4438c74464587e0bbfdb1d4c0de3a3859b9a113be0205d808a05e4",
+      "bytes": 753363217,
+      "fps": 60.0,
+      "frames": 11484,
+      "duration_s": 191.4,
+      "width": 1920,
+      "height": 1080,
+      "labels": null,
+      "precision_status": "unlabeled",
+      "classification": "explicit_operator_game"
+    }
+  ]
+}

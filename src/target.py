@@ -48,6 +48,7 @@ PART_OFFSETS = {"head": 0.11, "chest": 0.30, "body": 0.50}
 class TargetSelector:
     def __init__(self, cfg: dict | None = None):
         cfg = cfg or {}
+        self.class_roles: dict[int, str] = {}
         self.fov_px = float(cfg.get("fov_px", 300))
         self.edge_margin = float(cfg.get("screen_edge_margin", 12))
         self.deadzone = float(cfg.get("deadzone_px", 2.5))
@@ -127,9 +128,10 @@ class TargetSelector:
         if t.id == self.current_id:
             s += self.w["current_bonus"]
         # 类别偏好：倒地（4）优先级最低，假人（5）只在训练场才该高
-        if t.cls == 4:
+        role = self.class_roles.get(t.cls)
+        if role == "downed":
             s -= 0.8
-        if t.cls == 5:
+        if role in ("range", "range_body"):
             s -= 0.4
         return s
 

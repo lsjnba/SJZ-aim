@@ -11,6 +11,8 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+import json
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -22,15 +24,19 @@ from src import models as models_mod
 from src import overlay
 from src import weapons
 from src import perm
+from src.games import ROOT, load_games
+from src.model_catalog import confirm_roles
+from src.ranking import format_features
 from src.pipeline import AimPipeline
 
 try:
-    from PySide6.QtCore import Qt, QTimer
+    from PySide6.QtCore import Qt, QTimer, QProcess
     from PySide6.QtGui import QFont, QGuiApplication, QImage, QPixmap
     from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox,
                                    QFormLayout, QGroupBox, QHBoxLayout, QLabel,
                                    QMainWindow, QPushButton, QScrollArea, QSlider,
-                                   QTextEdit, QVBoxLayout, QWidget)
+                                   QTextEdit, QVBoxLayout, QWidget, QFileDialog, QDialog,
+                                   QDialogButtonBox, QTableWidget, QTableWidgetItem, QHeaderView)
     QT_OK = True
 except Exception:  # pragma: no cover
     QT_OK = False
@@ -93,14 +99,29 @@ PENDING_NOTE = "尚未用实战素材验证，属于默认值"
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, cfg):
+    def __init__(self, cfg, auto_start: bool = True):
         super().__init__()
         self.cfg = cfg
         self.pipe: AimPipeline | None = None
         self.fallback_note = ""
         self._log_tick = 0
         self._preview_age = 0.0
-        self.setWindowTitle("三角洲 · 视觉瞄准后端")
+        self.setWindowTitle("视觉控制台 · 多游戏模型库")
+        self._import_process = None
+        self.setStyleSheet("""
+            QWidget { background:#101725; color:#e1e8f2; font-size:12px; }
+            QGroupBox { border:1px solid #30425a; border-radius:9px; margin-top:14px; padding:12px 8px 6px; font-weight:600; }
+            QGroupBox::title { subcontrol-origin:margin; left:12px; color:#79d9c4; }
+            QPushButton { background:#22344c; border:1px solid #385473; border-radius:6px; padding:7px; }
+            QPushButton:hover { background:#304d68; }
+            QPushButton:disabled { color:#708096; background:#172131; }
+            QComboBox,QDoubleSpinBox,QTextEdit { background:#152235; border:1px solid #30455f; padding:4px; border-radius:4px; }
+            QComboBox QAbstractItemView { background:#152235; selection-background-color:#2a5b5a; }
+            QScrollArea { border:0; }
+            QSlider::groove:horizontal { height:4px; background:#30445c; }
+            QSlider::sub-page:horizontal { background:#65d5be; }
+            QSlider::handle:horizontal { width:13px; margin:-5px 0; border-radius:6px; background:#95e9d7; }
+        """)
 
         # ---- 窗口自适应：不要超出屏幕 ----
         screen = QGuiApplication.primaryScreen()
@@ -146,20 +167,21 @@ class MainWindow(QMainWindow):
         self.registry = models_mod.load(cfg.get_path("detect.registry",
                                                      "models/registry.yaml"))
         self.cb_model = QComboBox()
-        cur_id = str(cfg.get_path("detect.model_id", "") or "")
-        for m in self.registry.models:
-            layout_cn = LAYOUT_CN.get(m.layout if m.layout != "yolo" else m.head,
-                                      m.layout)
-            ms = f"{m.latency_ms:.0f}毫秒" if m.latency_ms else "未测速"
-            short = m.name if len(m.name) <= 12 else m.name[:12] + "…"
-            self.cb_model.addItem(
-                f"第{m.rank}名 · {short} · {m.input_size}像素 · {ms} · 评分{m.f05:.3f}",
-                m.id)
-        self._select_by_data(self.cb_model, cur_id)
+        self.cb_game = QComboBox()
+        for game in load_games():
+            count = len(self.registry.for_game(game.id))
+            self.cb_game.addItem(f"{game.name} · {count} 个模型" + (" · 待导入" if count == 0 else ""), game.id)
+        self._select_by_data(self.cb_game, cfg.get_path("game.id", "delta_force"))
+        self.lbl_game = QLabel()
+        self.lbl_game.setWordWrap(True)
+        self.lbl_game.setStyleSheet("color:#a4b8cc;font-size:11px")
+        rf.addRow("游戏分类", self.cb_game)
+        rf.addRow(self.lbl_game)
+        self.refresh_models()
 
         rf.addRow("画面来源", self.cb_capture)
         rf.addRow("检测方式", self.cb_detect)
-        rf.addRow("榜单模型", self.cb_model)
+        rf.addRow("所属模型", self.cb_model)
 
         row1 = QHBoxLayout()
         self.btn_apply_model = QPushButton("应用模型")
@@ -169,6 +191,20 @@ class MainWindow(QMainWindow):
         row1.addWidget(self.btn_apply_model)
         row1.addWidget(self.btn_export_cfg)
         rf.addRow(row1)
+        row_import = QHBoxLayout()
+        self.btn_import = QPushButton("导入 ONNX 模型")
+        self.btn_roles = QPushButton("确认类别映射")
+        self.btn_import.clicked.connect(self.import_model_dialog)
+        self.btn_roles.clicked.connect(self.edit_model_roles)
+        row_import.addWidget(self.btn_import)
+        row_import.addWidget(self.btn_roles)
+        rf.addRow(row_import)
+        self.btn_rankings = QPushButton("查看分游戏排行榜 / 体检结果")
+        self.btn_rankings.clicked.connect(self.show_rankings)
+        rf.addRow(self.btn_rankings)
+        self.btn_save_cfg = QPushButton("保存当前游戏与参数")
+        self.btn_save_cfg.clicked.connect(self.save_configuration)
+        rf.addRow(self.btn_save_cfg)
 
         row2 = QHBoxLayout()
         self.btn_start = QPushButton("启动")
@@ -188,6 +224,10 @@ class MainWindow(QMainWindow):
         self.chk_sim = QCheckBox("模拟按住触发键（没有全局热键时用）")
         self.chk_trigger = QCheckBox("启用自动开火（triggerbot）")
         self.chk_recoil = QCheckBox("启用后坐力补偿")
+        self.chk_trigger.setChecked(bool(cfg.get_path("trigger.enable", False)))
+        self.chk_recoil.setChecked(bool(cfg.get_path("recoil.enable", False)))
+        self.chk_trigger.toggled.connect(self.toggle_trigger)
+        self.chk_recoil.toggled.connect(self.toggle_recoil)
         rf.addRow(self.chk_sim)
         rf.addRow(self.chk_trigger)
         rf.addRow(self.chk_recoil)
@@ -198,7 +238,7 @@ class MainWindow(QMainWindow):
         bf = QFormLayout(beh_box)
         self.lbl_modes = QLabel(weapons.summary())
         self.lbl_modes.setWordWrap(True)
-        self.lbl_modes.setStyleSheet("color:#666;font-size:11px")
+        self.lbl_modes.setStyleSheet("color:#a4b8cc;font-size:11px")
         bf.addRow("两种模式", self.lbl_modes)
         row_sim = QHBoxLayout()
         self.cb_sim_mode = QComboBox()
@@ -206,6 +246,7 @@ class MainWindow(QMainWindow):
         self.cb_sim_mode.addItem("狙击", "sniper")
         row_sim.addWidget(QLabel("模拟模式（无热键时）"))
         row_sim.addWidget(self.cb_sim_mode)
+        self.cb_sim_mode.currentIndexChanged.connect(self.change_sim_mode)
         bf.addRow(row_sim)
 
         self.cb_profile = QComboBox()
@@ -217,12 +258,13 @@ class MainWindow(QMainWindow):
         bf.addRow("档位", self.cb_profile)
         self.lbl_profile = QLabel("")
         self.lbl_profile.setWordWrap(True)
-        self.lbl_profile.setStyleSheet("color:#666;font-size:11px")
+        self.lbl_profile.setStyleSheet("color:#a4b8cc;font-size:11px")
         bf.addRow(self.lbl_profile)
 
         self.cb_zoom = QComboBox()
         for cn, val in ZOOM_CHOICES:
             self.cb_zoom.addItem(cn, val)
+        self._select_by_data(self.cb_zoom, cfg.get_path("ads.force_zoom", "") or "")
         self.cb_zoom.currentIndexChanged.connect(self.apply_zoom_force)
         bf.addRow("开镜档位", self.cb_zoom)
         panel.addWidget(beh_box)
@@ -245,7 +287,7 @@ class MainWindow(QMainWindow):
             "· 灵敏度（计数/像素）＝屏幕上移动 1 像素需要鼠标发多少个计数"
         )
         legend.setWordWrap(True)
-        legend.setStyleSheet("color:#777;font-size:10px")
+        legend.setStyleSheet("color:#91a6c0;font-size:10px")
         ib.addWidget(legend)
         panel.addWidget(info_box, 1)
 
@@ -308,6 +350,7 @@ class MainWindow(QMainWindow):
         root.addWidget(scroll_right, 2)
 
         self.cb_model.currentIndexChanged.connect(lambda _: self.show_model())
+        self.cb_game.currentIndexChanged.connect(self.change_game)
         self.show_model()
         self._update_profile_label()
 
@@ -315,7 +358,8 @@ class MainWindow(QMainWindow):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.on_tick)
         self.timer.start(16)
-        QTimer.singleShot(300, self.start_pipe)
+        if auto_start:
+            QTimer.singleShot(300, self.start_pipe)
 
     # ------------------------------------------------------------ 工具
     @staticmethod
@@ -343,6 +387,12 @@ class MainWindow(QMainWindow):
 
     def _apply(self, path: str, val: float) -> None:
         self.cfg.set_path(path, val)
+        if path in self.sliders:
+            sl, _spin = self.sliders[path]
+            row = next(row for row in SLIDERS if row[1] == path)
+            sl.blockSignals(True)
+            sl.setValue(self._to_slider(val, row[2], row[3]))
+            sl.blockSignals(False)
         p = self.pipe
         if p is None:
             return
@@ -399,21 +449,238 @@ class MainWindow(QMainWindow):
         self.cfg.set_path("ads.force_zoom", val)
         self.status.setText(f"开镜档位：{self.cb_zoom.currentText()}")
 
+    # ------------------------------------------------------------ 游戏分类 / 模型导入
+    def refresh_models(self) -> None:
+        game_id = self.cb_game.currentData() or "delta_force"
+        current = str(self.cfg.get_path("detect.model_id", "") or "")
+        self.cb_model.blockSignals(True)
+        self.cb_model.clear()
+        models = self.registry.for_game(game_id)
+        for model in models:
+            status = {"ready": "类别已确认", "needs_mapping": "待确认类别", "needs_metadata": "缺少类别元数据", "needs_decoder": "待适配解码"}.get(model.validation_status, "待体检")
+            latency = f"{model.latency_ms:.0f}毫秒" if model.latency_ms else "未测速"
+            self.cb_model.addItem(f"{model.id} · {model.name[:20]} · {model.input_size}像素 · {latency} · {status}", model.id)
+        if not models:
+            self.cb_model.addItem("暂无模型，请先导入此游戏的 ONNX", None)
+        self._select_by_data(self.cb_model, current)
+        self.cb_model.blockSignals(False)
+        self.lbl_game.setText(f"本分类 {len(models)} 个模型。" +
+            "只显示当前保留的候选；待评测不代表已完成适配。")
+        for index in range(self.cb_game.count()):
+            gid = self.cb_game.itemData(index)
+            game = next(g for g in load_games() if g.id == gid)
+            n = len(self.registry.for_game(gid))
+            self.cb_game.setItemText(index, f"{game.name} · {n} 个模型" + (" · 待导入" if not n else ""))
+
+    def change_game(self) -> None:
+        self.stop_pipe()
+        game_id = self.cb_game.currentData()
+        self.cfg.set_path("game.id", game_id)
+        self.refresh_models()
+        model = self.current_model()
+        self.cfg.set_path("detect.model_id", model.id if model else "")
+        # A previous game's path must never become an implicit fallback for a new game.
+        self.cfg.set_path("detect.onnx.path", model.file if model else "")
+        self.show_model()
+        self.view.setText("已切换游戏，输出已停止。选择并应用模型后再启动。")
+        self.status.setText("游戏切换已停止运行；新分类没有模型时可使用模拟检测预览。")
+
+    def save_configuration(self) -> None:
+        model = self.current_model()
+        self.cfg.set_path("game.id", self.cb_game.currentData())
+        self.cfg.set_path("detect.model_id", model.id if model else "")
+        path = self.cfg.save()
+        self.status.setText(f"已保存配置：{path}")
+
+    def toggle_trigger(self, checked: bool) -> None:
+        self.cfg.set_path("trigger.enable", checked)
+        if self.pipe is not None and not checked:
+            self.pipe._firing = False
+            self.pipe._settle = 0
+            self.pipe.output.click(False)
+
+    def toggle_recoil(self, checked: bool) -> None:
+        self.cfg.set_path("recoil.enable", checked)
+
+    def change_sim_mode(self) -> None:
+        if self.pipe is not None:
+            self.pipe.keys.sim_mode = self.cb_sim_mode.currentData() or "rifle"
+
+    def show_rankings(self) -> None:
+        path = ROOT / "models/rankings.json"
+        if not path.exists():
+            self.status.setText("排行榜尚未生成，请先执行模型体检")
+            return
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        game_id = self.cb_game.currentData()
+        game = next((g for g in doc["games"] if g["game_id"] == game_id), None)
+        dialog = QDialog(self)
+        dialog.setWindowTitle("分游戏模型排行榜 · 精度待评测")
+        dialog.resize(1120, 620)
+        layout = QVBoxLayout(dialog)
+        note = QLabel("当前只有合成输入测速：候选序不是实战强度。精度/召回率/综合分均待人工标注；功能来源见各模型说明。")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        combo = QComboBox()
+        for item in doc["games"]:
+            combo.addItem(item["name"], item["game_id"])
+        self._select_by_data(combo, game_id)
+        layout.addWidget(combo)
+        table = QTableWidget()
+        table.setColumnCount(7)
+        table.setHorizontalHeaderLabels(["候选序", "模型", "推理p50", "推理p95", "综合分", "精度", "特殊功能 / 来源"])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        table.horizontalHeader().setStretchLastSection(True)
+        layout.addWidget(table, 1)
+        info = QLabel()
+        info.setWordWrap(True)
+        layout.addWidget(info)
+        def refresh():
+            item = next(g for g in doc["games"] if g["game_id"] == combo.currentData())
+            rows = item["retained"]
+            table.setRowCount(len(rows))
+            for row, model in enumerate(rows):
+                features = format_features(model.get("features", []))
+                values = [str(model["candidate_rank"]), model["name"], str(model.get("p50_ms", "—")) + "ms", str(model.get("p95_ms", "—")) + "ms", "待标注", "待标注", features]
+                for col, text in enumerate(values):
+                    cell = QTableWidgetItem(text)
+                    cell.setFlags(cell.flags() & ~Qt.ItemIsEditable)
+                    table.setItem(row, col, cell)
+            info.setText(f"{item['name']}：{item['unique_models']} 个去重模型，保留 {len(rows)} 个候选，其余已归档。排序口径：{item['selection_basis']}。不按广告和类别数量加分。")
+        combo.currentIndexChanged.connect(refresh)
+        refresh()
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.button(QDialogButtonBox.StandardButton.Close).setText("关闭")
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        dialog.exec()
+
+    def import_model_dialog(self) -> None:
+        filename, _ = QFileDialog.getOpenFileName(self, "导入当前游戏的 ONNX 模型", "", "ONNX 模型 (*.onnx)")
+        if filename:
+            self.start_model_import(filename)
+
+    def start_model_import(self, filename: str) -> None:
+        if self._import_process is not None:
+            return
+        self.stop_pipe()
+        process = QProcess(self)
+        self._import_process = process
+        self.btn_import.setEnabled(False)
+        self.cb_game.setEnabled(False)
+        self.status.setText("正在后台检查模型元数据并复制，请稍候；不会进行训练或输出。")
+        process.setWorkingDirectory(str(ROOT))
+        process.finished.connect(self.finish_model_import)
+        process.errorOccurred.connect(self.import_process_error)
+        process.start(sys.executable, [str(ROOT / "tools/model_catalog.py"),
+            "--registry", str(Path(self.cfg.get_path("detect.registry", "models/registry.yaml")).resolve()),
+            "import", "--game", self.cb_game.currentData(), "--file", filename])
+
+    def import_process_error(self, error) -> None:
+        if error == QProcess.ProcessError.FailedToStart:
+            self.status.setText("无法启动导入进程：" + self._import_process.errorString())
+            self._finish_import_cleanup()
+
+    def _finish_import_cleanup(self) -> None:
+        process = self._import_process
+        self._import_process = None
+        self.btn_import.setEnabled(True)
+        self.cb_game.setEnabled(True)
+        if process is not None:
+            process.deleteLater()
+
+    def finish_model_import(self, code, _status) -> None:
+        process = self._import_process
+        if process is None:
+            return
+        stdout = bytes(process.readAllStandardOutput()).decode("utf-8", errors="replace")
+        stderr = bytes(process.readAllStandardError()).decode("utf-8", errors="replace")
+        try:
+            if code:
+                self.status.setText("导入失败：" + (stderr or stdout)[-1000:])
+                return
+            result = json.loads(stdout)
+            self.registry = models_mod.load(self.cfg.get_path("detect.registry", "models/registry.yaml"))
+            self.refresh_models()
+            self._select_by_data(self.cb_model, result["id"])
+            self.show_model()
+            self.status.setText("模型已归入所选游戏。请确认类别映射；尚未进行该游戏精度和灵敏度验证。")
+        except (ValueError, KeyError) as exc:
+            self.status.setText(f"导入结果读取失败：{exc}")
+        finally:
+            self._finish_import_cleanup()
+
+    def edit_model_roles(self) -> None:
+        model = self.current_model()
+        if model is None:
+            self.status.setText("请先导入当前游戏的模型")
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("确认模型类别角色")
+        dialog.resize(620, 450)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(QLabel("逐项确认模型真实语义。未知类别不能用于运行；不要照搬其他游戏的编号。"))
+        rows = model.table_rows()
+        table = QTableWidget(len(rows), 3)
+        table.setHorizontalHeaderLabels(["类 ID", "模型原始名称", "语义角色"])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        combos = []
+        for index, row in enumerate(rows):
+            for col, text in enumerate([str(row.id), row.raw]):
+                item = QTableWidgetItem(text)
+                item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+                table.setItem(index, col, item)
+            combo = QComboBox()
+            for role, text in models_mod.ROLE_CN.items():
+                combo.addItem(text, role)
+            self._select_by_data(combo, row.role)
+            table.setCellWidget(index, 2, combo)
+            combos.append(combo)
+        layout.addWidget(table)
+        e2e = QCheckBox("已确认端到端输出字段为 x1,y1,x2,y2,置信度,类别")
+        e2e.setVisible(model.layout == "e2e")
+        layout.addWidget(e2e)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText("确认并保存")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("取消")
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            self.stop_pipe()
+            confirm_roles(model.id, self.cb_game.currentData(),
+                {row.id: combo.currentData() for row, combo in zip(rows, combos)},
+                registry=self.cfg.get_path("detect.registry", "models/registry.yaml"),
+                confirm_e2e=e2e.isChecked())
+            self.registry = models_mod.load(self.cfg.get_path("detect.registry", "models/registry.yaml"))
+            self.refresh_models()
+            self._select_by_data(self.cb_model, model.id)
+            self.show_model()
+            self.status.setText("类别已确认保存；实际游戏适配仍需录像与标定验证。")
+        except Exception as exc:
+            self.status.setText(f"类别映射未保存：{exc}")
+
     # ------------------------------------------------------------ 模型
     def current_model(self):
         mid = self.cb_model.currentData()
-        return self.registry.get(str(mid)) if mid is not None else None
+        return self.registry.get(str(mid), game_id=self.cb_game.currentData()) if mid is not None else None
 
     def show_model(self) -> None:
         m = self.current_model()
         if m is None:
-            self.txt_model.setPlainText("没有可选模型：先运行「生成模型注册表.command」")
+            self.txt_model.setPlainText("当前游戏尚无模型。\n请导入该游戏的 ONNX 模型，再逐项确认类别角色。\n其他游戏的模型不会自动混入此分类。")
+            self.btn_apply_model.setEnabled(False)
+            self.btn_roles.setEnabled(False)
             return
+        self.btn_apply_model.setEnabled(m.validation_status == "ready" and m.available and not m.archived)
+        self.btn_roles.setEnabled(bool(m.class_table))
         head = ""
-        fast = [x for x in self.registry.recommend(15.0) if x.latency_ms][:3]
+        fast = [x for x in self.registry.recommend(15.0, self.cb_game.currentData()) if x.latency_ms][:3]
         if fast:
-            head = "15 毫秒内推荐：" + " ｜ ".join(
-                f"第{x.rank}名 评分{x.f05:.3f} {x.latency_ms:.0f}毫秒" for x in fast) + "\n\n"
+            head = "15 毫秒内候选（不代表精度）：" + " ｜ ".join(
+                f"{x.name[:14]} {x.latency_ms:.1f}毫秒" for x in fast) + "\n\n"
         text = m.describe(with_notes=self.chk_notes.isChecked())
         try:
             if self.pipe is not None:
@@ -436,6 +703,10 @@ class MainWindow(QMainWindow):
         m = self.current_model()
         if m is None:
             return
+        if m.validation_status != "ready":
+            self.status.setText("模型类别角色未确认，禁止应用")
+            return
+        self.cfg.set_path("game.id", self.cb_game.currentData())
         self.cfg.set_path("detect.model_id", m.id)
         self.cfg.set_path("detect.backend", "onnx")
         self._select_by_data(self.cb_detect, "onnx")
@@ -449,10 +720,11 @@ class MainWindow(QMainWindow):
             return
         import yaml as _yaml
         from pathlib import Path as _P
-        out = _P("configs") / f"model_{m.id}.yaml"
+        out = _P("configs") / f"model_{m.id.replace(':', '_')}.yaml"
         out.parent.mkdir(exist_ok=True)
         out.write_text(_yaml.safe_dump(
-            {"detect": {"model_id": m.id, "model": m.detect_override()},
+            {"game": {"id": m.game_id},
+             "detect": {"model_id": m.id, "model": m.detect_override()},
              "model_meta": {"rank": m.rank, "name": m.name, "f05": m.f05,
                             "class_table": m.class_table, "warnings": m.warnings}},
             allow_unicode=True, sort_keys=False), encoding="utf-8")
@@ -482,34 +754,24 @@ class MainWindow(QMainWindow):
         self.cfg.set_path("trigger.enable", self.chk_trigger.isChecked())
         self.cfg.set_path("recoil.enable", self.chk_recoil.isChecked())
         self.fallback_note = ""
+        if det_key != "mock":
+            model = self.current_model()
+            if model is None or model.validation_status != "ready":
+                self.view.setText("当前游戏没有可用模型，请先导入并确认类别映射；也可手动选择模拟检测。")
+                return
+            self.cfg.set_path("detect.model_id", model.id)
         try:
             self.pipe = AimPipeline(self.cfg)
-            self.pipe.output.open()
+            if not self.pipe.output.open():
+                raise RuntimeError("输出设备打开失败，已保持停止；请检查端口或改为观察模式")
             self.pipe.keys.sim_hold = self.chk_sim.isChecked()
             self.pipe.keys.sim_mode = self.cb_sim_mode.currentData() or "rifle"
             self.pipe.start()
             self.view.setText("运行中…")
-            mdl = self.pipe.model.name if self.pipe.model else "-"
-            print(f"[app] 已启动 画面={cap_key} 检测={det_key} 模型={mdl} "
-                  f"档位={self.pipe.humanizer.profile} 类别={self.pipe.classes}",
-                  flush=True)
-        except Exception as e:
-            if cap_key in ("bridge", "uvc"):
-                self.fallback_note = f"⚠ {CAPTURE_CN[cap_key]}没就绪，当前是模拟画面：{str(e).splitlines()[0]}"
-                print(f"[app] {cap_key} 启动失败，降级模拟画面: {e}", flush=True)
-                self.cfg.set_path("capture.backend", "mock")
-                try:
-                    self.pipe = AimPipeline(self.cfg)
-                    self.pipe.output.open()
-                    self.pipe.keys.sim_hold = self.chk_sim.isChecked()
-                    self.pipe.start()
-                    self.view.setText(self.fallback_note)
-                except Exception as e2:
-                    self.view.setText(f"启动失败：{e2}")
-                    self.pipe = None
-            else:
-                self.view.setText(f"启动失败：{e}")
-                self.pipe = None
+            print(f"[app] 已启动 游戏={self.cb_game.currentData()} 画面={cap_key} 检测={det_key}", flush=True)
+        except Exception as exc:
+            self.stop_pipe()
+            self.view.setText(f"启动失败，输出已停止：{exc}。需要模拟画面时请手动选择，不自动回退。")
 
     def stop_pipe(self) -> None:
         if self.pipe is not None:
@@ -582,6 +844,8 @@ class MainWindow(QMainWindow):
             f"｜ 端到端 {lat['total_ms']:.0f}毫秒 ｜ 修正 {snap.get('emit_rate', 0):.0f}次/秒 "
             f"｜ 处理 {lat['fps']:.0f}帧/秒"
             f"{bridge_info}")
+        if snap.get("fault"):
+            self.status.setText("故障保护：" + snap["fault"] + "\n" + self.status.text())
         if self.fallback_note:
             self.status.setText(self.fallback_note + "\n" + self.status.text())
 
@@ -629,6 +893,10 @@ class MainWindow(QMainWindow):
                   f"档位={snap['profile']}", flush=True)
 
     def closeEvent(self, ev) -> None:  # noqa: N802
+        if self._import_process is not None:
+            self.status.setText("模型导入正在写入，请等待完成后关闭")
+            ev.ignore()
+            return
         self.stop_pipe()
         super().closeEvent(ev)
 

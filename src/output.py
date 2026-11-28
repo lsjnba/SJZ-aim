@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import socket
+import threading
 import time
 from dataclasses import dataclass, field
 
@@ -284,6 +285,8 @@ class AimOutput:
         else:
             self.backend = NullOutput()
         self._last_click = False
+        self.faulted = False
+        self._io_lock = threading.RLock()
 
     # ---- 生命周期 ----
     def open(self) -> bool:
@@ -304,6 +307,14 @@ class AimOutput:
     # ---- 下发 ----
     def move_px(self, dx_px: float, dy_px: float, zoom: str = "hip",
                 max_step_px: float | None = None) -> tuple[int, int]:
+        with self._io_lock:
+            if self.faulted:
+                self.sent_px = (0.0, 0.0)
+                return 0, 0
+            return self._move_px(dx_px, dy_px, zoom, max_step_px)
+
+    def _move_px(self, dx_px: float, dy_px: float, zoom: str = "hip",
+                 max_step_px: float | None = None) -> tuple[int, int]:
         if self.sens is None:
             raise RuntimeError("AimOutput 需要 Sensitivity 实例")
         if max_step_px is not None:
@@ -321,11 +332,16 @@ class AimOutput:
             dx, dy = int(fx), int(fy)
         self.in_x += fx
         self.in_y += fy
-        self.out_x += dx
-        self.out_y += dy
+        self.sent_px = (0.0, 0.0)
         if dx == 0 and dy == 0:
             return 0, 0
-        self.backend.move(dx, dy)
+        if not self.backend.move(dx, dy):
+            self.faulted = True
+            self.acc.reset()
+            self.sent_px = (0.0, 0.0)
+            return 0, 0
+        self.out_x += dx
+        self.out_y += dy
         self.sent_px = (self.sens.counts_to_px(dx, zoom), self.sens.counts_to_px(dy, zoom))
         return dx, dy
 
@@ -339,11 +355,15 @@ class AimOutput:
             "ratio": round(1.0 - drift / max(tot_in, 1e-9), 4),
         }
 
-    def click(self, down: bool) -> None:
-        if down == self._last_click:
-            return
-        self._last_click = down
-        self.backend.click(down)
+    def click(self, down: bool) -> bool:
+        with self._io_lock:
+            if down == self._last_click and not self.faulted:
+                return True
+            if self.backend.click(down):
+                self._last_click = down
+                return True
+            self.faulted = True
+            return False
 
 
 def build(cfg: dict | None = None, sens=None) -> AimOutput:

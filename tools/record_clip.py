@@ -2,7 +2,7 @@
 
     .venv/bin/python tools/record_clip.py --seconds 20
 
-产物：replay/game_YYYYmmdd_HHMMSS.mp4
+产物：replay/<游戏ID>/game_YYYYmmdd_HHMMSS_pN.mp4
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import cv2
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from src.games import ROOT, get_game
 from src.shm import ShmReader  # noqa: E402
 
 
@@ -23,11 +24,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seconds", type=float, default=20.0)
     ap.add_argument("--fps", type=float, default=60.0, help="落盘帧率（源是 120，默认抽一半）")
-    ap.add_argument("--out-dir", default="replay")
+    ap.add_argument("--out-dir", default=None)
+    ap.add_argument("--game", default="delta_force")
     ap.add_argument("--rotate-minutes", type=float, default=5.0,
                     help="每段多少分钟落一个文件（崩溃最多丢这一段的尾巴）")
     args = ap.parse_args()
 
+    game = get_game(args.game)
     r = ShmReader("/tmp/dfaim_frame.shm")
     first = None
     t0 = time.time()
@@ -38,7 +41,7 @@ def main() -> int:
         print("没有帧：先双击『启动全部.command』")
         return 2
     h, w = first[0].shape[:2]
-    out_dir = Path(args.out_dir)
+    out_dir = Path(args.out_dir) if args.out_dir else ROOT / game.replay_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
     stop = {"flag": False}

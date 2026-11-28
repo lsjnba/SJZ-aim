@@ -16,13 +16,18 @@ from __future__ import annotations
 import ast
 import json
 import re
+import sys
 from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from src.model_catalog import file_sha256
 LB = ROOT.parent / "三角洲模型榜单"
-MODELS_DIR = LB / "models"
+MODELS_DIR = ROOT / "models/games/delta_force"
+if not any(MODELS_DIR.glob("*.onnx")):
+    MODELS_DIR = LB / "models"
 NOTES_DIR = LB / "说明"
 
 # 元数据里的类名（各家写法都不一样）-> 语义角色
@@ -219,7 +224,9 @@ def build_entry(onnx: Path, rank: int, note: dict) -> dict:
         "rank": rank,
         "name": onnx.stem.split("_", 2)[-1],
         # 统一走项目内的软链路径，方便把整个 df-aim 搬走
-        "file": str(Path("models") / "榜单" / onnx.name),
+        "file": str(Path("models/games/delta_force") / onnx.name),
+        "game_id": "delta_force", "validation_status": "ready",
+        "sha256": file_sha256(onnx),
         "available": onnx.exists(),
         "size_mb": round(onnx.stat().st_size / 1e6, 1),
         "input_hw": pr["input_hw"],
@@ -276,6 +283,9 @@ def parse_ranking(md: str) -> list[dict]:
 
 
 def main() -> int:
+    if not (LB / "榜单.md").exists() or not any(MODELS_DIR.glob("*.onnx")):
+        print("原榜单素材或权重缺失，保留现有注册表；新模型请用 tools/model_catalog.py import")
+        return 2
     notes = {p.name: parse_note(p) for p in sorted(NOTES_DIR.glob("*.txt"))}
     models = []
     for p in sorted(MODELS_DIR.glob("*.onnx")):
@@ -316,8 +326,18 @@ def main() -> int:
         "ranking_top": parse_ranking(md),
     }
     out = ROOT / "models" / "registry.yaml"
-    out.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False),
-                   encoding="utf-8")
+    # Rebuilding this game's ranking must not delete imported models for other games.
+    from src.model_catalog import atomic_yaml
+    import fcntl
+    with (out.parent / ".registry.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        existing = yaml.safe_load(out.read_text()) if out.exists() else {}
+        preserved = [m for m in existing.get("models", [])
+                     if m.get("game_id", "delta_force") != "delta_force" or ":" in str(m.get("id", ""))]
+        doc["models"].extend(preserved)
+        doc["schema_version"] = 2
+        doc["source"] = "本地三角洲模型榜单"
+        atomic_yaml(out, doc)
     print(f"写入 {out}  ({len(models)} 个模型)")
     for m in models:
         s = m["scores"] or {}

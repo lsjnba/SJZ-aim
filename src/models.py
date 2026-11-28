@@ -63,6 +63,13 @@ class ModelEntry:
     bench: dict = field(default_factory=dict)
     note_file: str | None = None
     notes: str = ""
+    game_id: str = "delta_force"
+    validation_status: str = "ready"
+    sha256: str = ""
+    archived: bool = False
+    candidate_rank: int | None = None
+    ranking_status: str = "awaiting_labeled_dataset"
+
 
     # ---------------- 展示 ----------------
     @property
@@ -103,10 +110,13 @@ class ModelEntry:
     def describe(self, with_notes: bool = False) -> str:
         s = self.scores or {}
         lines = [
-            f"第 {self.rank} 名 · {self.name}",
+            (f"历史榜单第 {self.rank} 名 · {self.name}" if self.scores else
+             f"测速候选 {self.candidate_rank or '待定'} · {self.name}"),
             "=" * 52,
             f"文件      {self.file}",
             f"来源      {self.source or '-'}",
+            f"游戏分类  {self.game_id}",
+            f"映射状态  {'已确认' if self.validation_status == 'ready' else '待确认类别（禁止应用）'}",
             f"大小      {self.size_mb:.1f} MB",
             f"输入      {self.input_hw[0]}x{self.input_hw[1]}   "
             f"输出 {self.output_shape}   "
@@ -117,6 +127,9 @@ class ModelEntry:
             f"  综合评分 {s.get('f05')}   召回 {s.get('recall')}%   "
             f"精度 {s.get('precision')}%   漏检 {s.get('miss')} 个   误检 {s.get('false_pos')} 个",
         ]
+        if not self.scores:
+            lines = lines[:10]
+            lines.extend(["", "【评估状态】尚无该游戏的标注评测结果，不能据此声称精度或召回率。"])
         if self.bench:
             lines.append("")
             lines.append("【本机实测延迟】M1 Pro 芯片")
@@ -136,9 +149,13 @@ class ModelEntry:
             f"  排除的类: {self.exclude_classes}",
             f"  建议置信度: {self.recommended_conf}",
         ]
+        lines += ["", "【当前评测】综合强度与实战精度待同游戏人工标注；测速候选不等于最终实力排名。"]
         feat = self.real_features or {}
-        lines.append(f"  闪光/大灯类: {'有' if feat.get('flash') else '无'}   "
-                     f"队友类: {'有' if feat.get('teammate') else '无'}")
+        if feat:
+            lines.append(f"  闪光/大灯类: {'有' if feat.get('flash') else '无'}   "
+                         f"队友类: {'有' if feat.get('teammate') else '无'}")
+        else:
+            lines.append("  特殊类别语义尚未确认，不能按编号或文件名猜测")
         if self.warnings:
             lines.append("")
             lines.append("【注意】")
@@ -196,18 +213,34 @@ class Registry:
                 warnings=list(m.get("warnings") or []),
                 bench=dict(m.get("bench") or {}),
                 note_file=m.get("note_file"), notes=str(m.get("说明") or ""),
+                game_id=str(m.get("game_id") or "delta_force"),
+                validation_status=str(m.get("validation_status") or "ready"),
+                sha256=str(m.get("sha256") or ""),
+                archived=bool(m.get("archived", False)),
+                candidate_rank=m.get("candidate_rank"),
+                ranking_status=str(m.get("ranking_status") or "awaiting_labeled_dataset"),
             ))
         self.models.sort(key=lambda x: x.rank)
 
     # ---------------- 查询 ----------------
-    def get(self, model_id: str) -> ModelEntry | None:
-        for m in self.models:
-            if m.id == str(model_id) or str(m.rank) == str(model_id):
-                return m
-        return None
+    def for_game(self, game_id: str, include_archived: bool = False) -> list[ModelEntry]:
+        return [m for m in self.models if m.game_id == game_id and (include_archived or not m.archived)]
 
-    def available(self) -> list[ModelEntry]:
-        return [m for m in self.models if m.available]
+    def get(self, model_id: str, game_id: str | None = None) -> ModelEntry | None:
+        scope = self.for_game(game_id) if game_id else self.models
+        exact = [m for m in scope if m.id == str(model_id)]
+        if len(exact) > 1:
+            raise ValueError(f"模型 ID 重复：{model_id}")
+        if exact:
+            return exact[0]
+        ranks = [m for m in scope if str(m.rank) == str(model_id)]
+        if len(ranks) > 1:
+            raise ValueError(f"模型编号不唯一，请选择游戏或完整 ID：{model_id}")
+        return ranks[0] if ranks else None
+
+    def available(self, game_id: str | None = None) -> list[ModelEntry]:
+        scope = self.for_game(game_id) if game_id else self.models
+        return [m for m in scope if m.available and not m.archived and m.validation_status == "ready"]
 
     def best(self, key: str = "f05") -> ModelEntry | None:
         ms = self.available()
@@ -219,9 +252,9 @@ class Registry:
             return max(ms, key=lambda m: m.f05 / max(m.latency_ms or 1e9, 0.1))
         return max(ms, key=lambda m: m.f05)
 
-    def recommend(self, max_ms: float = 15.0) -> list[ModelEntry]:
+    def recommend(self, max_ms: float = 15.0, game_id: str | None = None) -> list[ModelEntry]:
         """在延迟上限内按 F0.5 排序 —— 这才是选模型的正确姿势。"""
-        ms = [m for m in self.available()
+        ms = [m for m in self.available(game_id)
               if m.latency_ms is None or m.latency_ms <= max_ms]
         return sorted(ms, key=lambda m: -m.f05)
 
@@ -245,7 +278,7 @@ def load(path: str | Path = "models/registry.yaml") -> Registry:
     return Registry(yaml.safe_load(p.read_text(encoding="utf-8")) or {}, p)
 
 
-def resolve_detect_cfg(detect_cfg: dict) -> tuple[dict, ModelEntry | None]:
+def resolve_detect_cfg(detect_cfg: dict, game_id: str = "delta_force") -> tuple[dict, ModelEntry | None]:
     """把 detect 段 + 注册表里选中的模型合并成最终检测配置。
 
     优先级：显式 detect.onnx.* > 注册表 > 默认值。
@@ -253,11 +286,23 @@ def resolve_detect_cfg(detect_cfg: dict) -> tuple[dict, ModelEntry | None]:
     cfg = dict(detect_cfg or {})
     model_id = cfg.get("model_id")
     reg_path = cfg.get("registry") or "models/registry.yaml"
+    from .games import get_game
+    get_game(game_id)
+    # Mock mode is allowed to preview a not-yet-adapted game; never a real-model fallback.
+    real = cfg.get("backend", "onnx") != "mock"
     if not model_id:
+        if real and game_id != "delta_force":
+            raise ValueError("当前游戏未绑定模型，请先导入并确认类别；不会回退到三角洲模型")
         return cfg, None
     reg = load(reg_path)
-    m = reg.get(str(model_id))
+    m = reg.get(str(model_id), game_id=game_id)
     if m is None:
+        if real:
+            raise ValueError(f"当前游戏 {game_id} 没有模型 {model_id}，禁止跨游戏回退")
+        return cfg, None
+    if m.validation_status != "ready":
+        if real:
+            raise ValueError("模型类别角色尚未确认，禁止应用；请先完成类别映射")
         return cfg, None
     ov = m.detect_override()
     onnx = dict(cfg.get("onnx") or {})
@@ -276,6 +321,9 @@ def resolve_detect_cfg(detect_cfg: dict) -> tuple[dict, ModelEntry | None]:
     if opt:
         onnx["coreml_option"] = opt
     onnx["backend"] = "onnx"
+    weight = Path(onnx["path"])
+    if not weight.is_absolute() and reg.path is not None:
+        onnx["path"] = str((reg.path.resolve().parent.parent / weight).resolve())
     cfg["onnx"] = onnx
     # 不强制改 backend：UI 里选 mock 调试时应保持 mock
     return cfg, m

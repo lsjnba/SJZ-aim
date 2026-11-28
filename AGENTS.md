@@ -1,6 +1,6 @@
 # 给编码代理（Codex/Cursor 等）的说明
 
-这是一个**本地实验项目**：三角洲行动的视觉瞄准后端，双机架构（Windows 游戏机 + Mac 推理机）。
+这是一个**本地实验项目**：按游戏分类的视觉瞄准后端（当前只有三角洲模型），双机架构（Windows 游戏机 + Mac 推理机）。
 接手时先读 `HANDOVER.md` 了解状态，再读这份约定。
 
 ## 硬约束（改代码前必须知道）
@@ -26,7 +26,7 @@ bash setup_mac.sh                                   # 建 venv + 装依赖
 .venv/bin/python tools/makcu_selftest.py            # 虚拟串口验证 MAKCU 协议
 .venv/bin/python tools/e2e_makcu.py                 # 触发键→开火→串口 全链路
 .venv/bin/python tools/build_registry.py            # 重建模型注册表
-.venv/bin/python tools/session_analyze.py --glob "replay/game_*_p*.mp4"  # 录像 A/B
+.venv/bin/python tools/session_analyze.py --glob "replay/delta_force/game_*.mp4"  # 录像 A/B
 QT_QPA_PLATFORM=offscreen .venv/bin/python tools/ui_snapshot.py          # 离屏截图
 ```
 
@@ -65,5 +65,23 @@ app_main.py      PySide6 界面（全中文）
 ## 修改约定
 
 - 每次改完至少跑：`--selftest` + `tools/smoke_test.py`；动了检测/模型再跑 `tools/session_analyze.py`。
-- 不要提交 `replay/*.mp4`、`.venv/`、`models/榜单`（已在 .gitignore）。
+- 不要提交 任何游戏的录像和模型权重、`.venv/`（已在 .gitignore）。
 - 新增参数要写进 `configs/config.yaml` 并注明是否实测过（界面参数面板有 ✔/○ 标记）。
+
+## 多游戏分类约定
+
+- 游戏 ID 以 `configs/games.yaml` 为准；现有 12 个榜单权重全部是 `delta_force`。
+- 新游戏只能建立空分类，不能声称未验证的适配完成。导入 ONNX 后需确认完整类别语义；PT/engine 不直接加载。
+- 模型在 `models/games/<game_id>/`，录像在 `replay/<game_id>/`；两类二进制素材都不提交。
+- `tools/build_registry.py` 只重建三角洲榜单，必须保留其他游戏及手动导入模型。
+- 运行 `python -m unittest discover -s tests -v` 与 `QT_QPA_PLATFORM=offscreen python tools/ui_catalog_check.py`。
+- 8 秒旧 smoke 仍可能因 ADS 的 .75 准确率失败；不得调低通过门槛或隐瞒。
+
+## 2026-11-29 待评测榜约定
+
+- 五游戏目录包含CS2；当前106个去重ONNX，47候选、59可恢复归档。原始包不删除。
+- 用户确认无新游戏测试素材，本轮仅体检/合成输入测速；precision/recall/composite_score 必须为null。
+- 不把模型置信度、类别数、文件名“高精度/色盲/敌我”当实测能力或强度。功能标记必须带来源。
+- `Registry.for_game` 默认排除归档，未确认类表/解码禁止真实启动；不能跨游戏回退。
+- 逐模型日志位于 models/benchmark.local，不提交。公开结果在 models/rankings.json 和 reports/rankings/。
+- 模型包附带EXE/Lua等从未执行，后续也不要为评测运行这些文件。

@@ -50,10 +50,10 @@ echo "    驱动用 GitHub 仓库版 https://github.com/WCHSoftGroup/ch34xser_ma
 echo "    别用 Homebrew 那个（Intel 版，Apple Silicon 上不认）"
 
 echo "== 6. 模型 =="
-if [ -f models/df_aim.onnx ]; then
-  echo "找到 models/df_aim.onnx"
+if find models/games -name '*.onnx' -print -quit 2>/dev/null | grep -q .; then
+  echo "找到分类后的 ONNX 权重；可用 python tools/model_catalog.py list 查看"
 else
-  echo "缺 models/df_aim.onnx —— 先用 mock 后端跑界面，模型放进来后改 config 的 detect.backend: onnx"
+  echo "尚未导入权重 —— 先用 mock 后端跑界面，再按游戏导入 ONNX 并确认类别"
 fi
 
 echo "== 7. 自检 =="

@@ -55,7 +55,8 @@ class AimPipeline:
         self.shape = shape
         self.normalizer = cap_mod.Normalizer(cap_cfg.get("normalize"))
         # 选中的榜单模型会覆盖路径/输入尺寸/布局/类别表（各家类别表不一样）
-        dcfg, self.model = models_mod.resolve_detect_cfg(cfg.get("detect") or {})
+        dcfg, self.model = models_mod.resolve_detect_cfg(cfg.get("detect") or {},
+            game_id=cfg.get_path("game.id", "delta_force"))
         self.dcfg = dcfg
         self.detector = det_mod.build(dcfg, scene=self.capture.scene)
         self.classes = dcfg.get("classes") or [0, 3, 4, 5]
@@ -74,6 +75,8 @@ class AimPipeline:
         self.sens = Sensitivity((cfg.get("aim") or {}).get("sens") or {},
                                 width_px=shape[1])
         self.selector = target_mod.TargetSelector(cfg.get("aim"))
+        self.selector.class_roles = ({row.id: row.role for row in self.model.table_rows()}
+                                     if self.model else {})
         self.humanizer = hum_mod.Humanizer(cfg.get("humanize"))
         # 死区是"瞄准几何"参数，行为层要用到，统一从 aim 段取
         self.humanizer.cfg["deadzone_px"] = float(
@@ -94,6 +97,13 @@ class AimPipeline:
         self._last_ts = 0.0
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
+        self._watchdog_thread: threading.Thread | None = None
+        self._last_frame_seen = time.perf_counter()
+        self._fault = ""
+        self._output_lock = threading.RLock()
+        self.stale_timeout_s = float((cfg.get("safety") or {}).get("stale_frame_timeout_ms", 250)) / 1000.0
+        if not np.isfinite(self.stale_timeout_s) or self.stale_timeout_s <= 0:
+            raise ValueError("断流超时必须是有限正数")
         self._lock = threading.Lock()
         self.result = StepResult()
         self._zoom_state = ads_mod.ZoomState()
@@ -113,13 +123,24 @@ class AimPipeline:
         except Exception:
             pass
         self._stop.clear()
+        self._fault = ""
+        self._last_frame_seen = time.perf_counter()
+        self._watchdog_thread = threading.Thread(target=self._watchdog, name="safety", daemon=True)
+        self._watchdog_thread.start()
         self._thread = threading.Thread(target=self._loop, name="pipeline", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
         self._stop.set()
+        if self._watchdog_thread:
+            self._watchdog_thread.join(timeout=1.0)
         if self._thread:
             self._thread.join(timeout=2.0)
+            if self._thread.is_alive():
+                self._fault = "处理线程未停止，保持暂停；不关闭仍在使用的资源"
+                self.keys.paused = True
+                self._release_output()
+                raise RuntimeError(self._fault)
         self.humanizer.request_release()
         self.output.click(False)
         self.output.close()
@@ -135,6 +156,26 @@ class AimPipeline:
         return self.keys.paused
 
     # ------------------------------------------------------------------ #
+    def _release_output(self) -> None:
+        with self._output_lock:
+            self._firing = False
+            self._settle = 0
+            self._burst_left = 0
+            self.output.click(False)
+            self.output.acc.reset()
+
+    def _watchdog(self) -> None:
+        while not self._stop.wait(0.01):
+            self.keys.poll()
+            if time.perf_counter() - self._last_frame_seen > self.stale_timeout_s:
+                self._fault = "采集断流或处理超时，请排查后重新启动"
+                self.keys.paused = True
+            if self.output.faulted:
+                self._fault = "输出指令失败，请检查设备后重新启动"
+                self.keys.paused = True
+            if self._fault or not self.keys.active:
+                self._release_output()
+
     def _loop(self) -> None:
         while not self._stop.is_set():
             frame = self.capture.read()
@@ -142,11 +183,20 @@ class AimPipeline:
                 time.sleep(0.001)
                 continue
             self._last_seq = frame.seq
+            if time.perf_counter() - frame.ts > self.stale_timeout_s:
+                self._fault = "收到陈旧画面，已暂停输出"
+                self.keys.paused = True
+                self._release_output()
+                continue
+            self._last_frame_seen = time.perf_counter()
             try:
                 res = self.step(frame.image, frame.ts)
                 with self._lock:
                     self.result = res
             except Exception as e:  # 单帧异常不该把整条流水线带走
+                self._fault = f"处理异常：{e!r}"
+                self.keys.paused = True
+                self._release_output()
                 print(f"[pipeline] step error: {e!r}", flush=True)
                 time.sleep(0.01)
 
@@ -154,7 +204,8 @@ class AimPipeline:
     def step(self, image: np.ndarray, ts: float | None = None) -> StepResult:
         ts = ts or time.perf_counter()
         self.steps += 1
-        self.keys.poll()
+        if self._watchdog_thread is None or not self._watchdog_thread.is_alive():
+            self.keys.poll()
         now = time.perf_counter()
         # capture = 这一帧"已经放了多久"才轮到处理（帧龄），不是处理间隔。
         # 用间隔会把 total 算成两倍，看起来延迟翻倍。
@@ -193,7 +244,7 @@ class AimPipeline:
                 self.mode = None
                 self.mode_cfg = {}
                 self.humanizer.request_release()
-        armed = mode is not None
+        armed = mode is not None and not self._fault
         with self.latency.measure("target"):
             aim = self.selector.select(tracks, self.shape, ts, self.predictor,
                                        self.latency.total_ms,
@@ -212,7 +263,8 @@ class AimPipeline:
 
         # 输出
         counts = (0, 0)
-        with self.latency.measure("output"):
+        with self.latency.measure("output"), self._output_lock:
+            armed = armed and self.keys.active and not self._fault and not self._stop.is_set()
             if armed and cmd.active:
                 max_step = self.humanizer.max_step["ads" if zoom != "hip" else "hip"]
                 dx, dy = self.output.move_px(cmd.dx_px, cmd.dy_px, zoom, max_step)
@@ -240,6 +292,8 @@ class AimPipeline:
     # ------------------------------------------------------------------ #
     def _trigger(self, aim, ts: float, armed: bool) -> bool:
         cfg = (self.mode_cfg or {}).get("trigger") or (self.cfg.get("trigger") or {})
+        if not (self.cfg.get("trigger") or {}).get("enable", False):
+            cfg = {**cfg, "enable": False}
         if not armed or not cfg.get("enable", False) or aim is None:
             self._settle = 0
             if self._firing:
@@ -292,6 +346,8 @@ class AimPipeline:
             pass
 
     def _apply_recoil(self, counts: tuple[int, int], zoom: str) -> tuple[int, int]:
+        if not (self.cfg.get("recoil") or {}).get("enable", False):
+            return counts
         if not (self.mode_cfg or {}).get("recoil", False):
             return counts
         cfg = self.cfg.get("recoil") or {}
@@ -309,6 +365,8 @@ class AimPipeline:
         lat = self.latency.snapshot()
         return {
             "steps": self.steps,
+            "fault": self._fault,
+            "game_id": self.cfg.get_path("game.id", "delta_force"),
             "zoom": self._zoom_state.zoom,
             "ads": self._zoom_state.ads,
             "ads_conf": self._zoom_state.conf,

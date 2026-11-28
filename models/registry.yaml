@@ -1,10 +1,5 @@
-source: /Users/lsj/Documents/DSH/自瞄后端/三角洲模型榜单
-generated_by: tools/build_registry.py
-eval:
-  dataset: 37 张手工标注测试集 / 29 个框
-  conf: 0.3
-  metric: F0.5（偏向精度）
-  pool: 165 个去重模型（已排除手游）
+source: 既有三角洲注册表 + 用户本机模型包；本轮精度待人工标注
+generated_by: tools/build_rankings.py
 rules:
 - 类别表以 ONNX 元数据为准；说明文件有 5 个模型写错了（写了并不存在的闪光/大灯类）。
 - 只框人形身体，不要把「头」类加进 classes：头框和身框重叠，会重复计分、拉低有效精度。
@@ -14,7 +9,7 @@ models:
 - id: '01'
   rank: 1
   name: SJZ大狗v11m大型高精模型640
-  file: models/榜单/01_第1名_SJZ大狗v11m大型高精模型640.onnx
+  file: models/games/delta_force/01_第1名_SJZ大狗v11m大型高精模型640.onnx
   available: true
   size_mb: 80.3
   input_hw:
@@ -120,10 +115,51 @@ models:
       mlprogram: 31.61
       mlprogram+static: 31.95
       cpu_only: 471.75
+    healthcheck_p50_ms: 27.227
+    healthcheck_p95_ms: 27.364
+    healthcheck_status: benchmarked
+  game_id: delta_force
+  validation_status: ready
+  sha256: a81f4daee7a1952dcc663c3db0695b0ed59c5d7f5333f519af20405f8c8a9380
+  archived: false
+  candidate_rank: 1
+  ranking_status: awaiting_labeled_dataset
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+    - label: 队友类别
+      source: onnx_class_metadata
+      class_ids:
+      - 2
+      verified_in_game: false
+    - label: 倒地类别
+      source: onnx_class_metadata
+      class_ids:
+      - 4
+      verified_in_game: false
+    - label: 人机类别
+      source: onnx_class_metadata
+      class_ids:
+      - 3
+      verified_in_game: false
 - id: '02'
   rank: 2
   name: SB0520v26m_640(1)
-  file: models/榜单/02_第2名_SB0520v26m_640(1).onnx
+  file: models/games/delta_force/02_第2名_SB0520v26m_640(1).onnx
   available: true
   size_mb: 81.7
   input_hw:
@@ -244,10 +280,54 @@ models:
       mlprogram: 33.08
       mlprogram+static: 32.64
       cpu_only: 456.69
+    healthcheck_p50_ms: 30.691
+    healthcheck_p95_ms: 32.183
+    healthcheck_status: benchmarked
+  game_id: delta_force
+  validation_status: ready
+  sha256: 8db99752eff910f9be195c6c1e9d23a4e4d4e2bb55da9071ff11953fa317401a
+  archived: false
+  candidate_rank: 3
+  ranking_status: awaiting_labeled_dataset
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+    - label: 队友类别
+      source: onnx_class_metadata
+      class_ids:
+      - 2
+      verified_in_game: false
+    - label: 倒地类别
+      source: onnx_class_metadata
+      class_ids:
+      - 4
+      verified_in_game: false
+    - label: 人机类别
+      source: onnx_class_metadata
+      class_ids:
+      - 3
+      verified_in_game: false
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
 - id: '03'
   rank: 3
   name: sjz_bb_260305_v11s_640
-  file: models/榜单/03_第3名_sjz_bb_260305_v11s_640.onnx
+  file: models/games/delta_force/03_第3名_sjz_bb_260305_v11s_640.onnx
   available: true
   size_mb: 37.9
   input_hw:
@@ -366,10 +446,51 @@ models:
       mlprogram: 14.78
       mlprogram+static: 14.7
       cpu_only: 159.21
+    healthcheck_p50_ms: 19.55
+    healthcheck_p95_ms: 22.464
+    healthcheck_status: benchmarked
+  game_id: delta_force
+  validation_status: ready
+  sha256: fe8a0fd837602d1ee1bb1a02a93c28963c5814e2b5108d2df8ac859860314092
+  archived: false
+  candidate_rank: 2
+  ranking_status: awaiting_labeled_dataset
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+    - label: 队友类别
+      source: onnx_class_metadata
+      class_ids:
+      - 2
+      verified_in_game: false
+    - label: 倒地类别
+      source: onnx_class_metadata
+      class_ids:
+      - 4
+      verified_in_game: false
+    - label: 人机类别
+      source: onnx_class_metadata
+      class_ids:
+      - 3
+      verified_in_game: false
 - id: '04'
   rank: 4
   name: 芭比狗v26s高精v26s高精640
-  file: models/榜单/04_第4名_芭比狗v26s高精v26s高精640.onnx
+  file: models/games/delta_force/04_第4名_芭比狗v26s高精v26s高精640.onnx
   available: true
   size_mb: 38.2
   input_hw:
@@ -488,10 +609,54 @@ models:
       mlprogram: 13.91
       mlprogram+static: 13.67
       cpu_only: 155.54
+    healthcheck_p50_ms: 21.408
+    healthcheck_p95_ms: 23.641
+    healthcheck_status: benchmarked
+  game_id: delta_force
+  validation_status: ready
+  sha256: 6777dfbbed3db13bcb01773491b10f479e0203f9ef4dd3c05d9d620dbfb32610
+  archived: false
+  candidate_rank: 5
+  ranking_status: awaiting_labeled_dataset
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+    - label: 队友类别
+      source: onnx_class_metadata
+      class_ids:
+      - 2
+      verified_in_game: false
+    - label: 倒地类别
+      source: onnx_class_metadata
+      class_ids:
+      - 4
+      verified_in_game: false
+    - label: 人机类别
+      source: onnx_class_metadata
+      class_ids:
+      - 3
+      verified_in_game: false
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
 - id: '05'
   rank: 5
   name: sjz大碗公益-v26s-nms-640
-  file: models/榜单/05_第5名_sjz大碗公益-v26s-nms-640.onnx
+  file: models/games/delta_force/05_第5名_sjz大碗公益-v26s-nms-640.onnx
   available: true
   size_mb: 38.2
   input_hw:
@@ -612,10 +777,51 @@ models:
       mlprogram: 14.0
       mlprogram+static: 14.24
       cpu_only: 155.29
+    healthcheck_p50_ms: 19.981
+    healthcheck_p95_ms: 23.061
+    healthcheck_status: benchmarked
+  game_id: delta_force
+  validation_status: ready
+  sha256: a8c841d262df300dde91f3346c9e91427a9c714c78d093ddc87cb9353a4aca6e
+  archived: false
+  candidate_rank: 4
+  ranking_status: awaiting_labeled_dataset
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+    - label: 队友类别
+      source: onnx_class_metadata
+      class_ids:
+      - 2
+      verified_in_game: false
+    - label: 倒地类别
+      source: onnx_class_metadata
+      class_ids:
+      - 4
+      verified_in_game: false
+    - label: 人机类别
+      source: onnx_class_metadata
+      class_ids:
+      - 3
+      verified_in_game: false
 - id: '06'
   rank: 6
   name: YE_v11m_GY_416x416
-  file: models/榜单/06_第6名_YE_v11m_GY_416x416.onnx
+  file: models/games/delta_force/06_第6名_YE_v11m_GY_416x416.onnx
   available: true
   size_mb: 80.3
   input_hw:
@@ -726,10 +932,50 @@ models:
       mlprogram: 17.65
       mlprogram+static: 17.86
       cpu_only: 201.01
+    healthcheck_p50_ms: 13.006
+    healthcheck_p95_ms: 14.004
+    healthcheck_status: benchmarked
+  game_id: delta_force
+  validation_status: ready
+  sha256: faf718c1d0c56a9e1e2779348fce591b8db057376955eafb42d4f9509da203db
+  archived: false
+  candidate_rank: 7
+  ranking_status: awaiting_labeled_dataset
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+    - label: 队友类别
+      source: onnx_class_metadata
+      class_ids:
+      - 2
+      verified_in_game: false
+    - label: 倒地类别
+      source: onnx_class_metadata
+      class_ids:
+      - 5
+      verified_in_game: false
+    - label: 人机类别
+      source: onnx_class_metadata
+      class_ids:
+      - 3
+      verified_in_game: false
 - id: '07'
   rank: 7
   name: Dawan_0121_v11s_416
-  file: models/榜单/07_第7名_Dawan_0121_v11s_416.onnx
+  file: models/games/delta_force/07_第7名_Dawan_0121_v11s_416.onnx
   available: true
   size_mb: 35.9
   input_hw:
@@ -849,10 +1095,51 @@ models:
       mlprogram: 8.4
       mlprogram+static: 8.31
       cpu_only: 70.03
+    healthcheck_p50_ms: 5.851
+    healthcheck_p95_ms: 6.107
+    healthcheck_status: benchmarked
+  game_id: delta_force
+  validation_status: ready
+  sha256: 33dc15b76b71e800871bbfd444a47d9e0b988ac901ccc84ff4c29766f28f2020
+  archived: false
+  candidate_rank: 6
+  ranking_status: awaiting_labeled_dataset
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+    - label: 队友类别
+      source: onnx_class_metadata
+      class_ids:
+      - 2
+      verified_in_game: false
+    - label: 倒地类别
+      source: onnx_class_metadata
+      class_ids:
+      - 4
+      verified_in_game: false
+    - label: 人机类别
+      source: onnx_class_metadata
+      class_ids:
+      - 3
+      verified_in_game: false
 - id: 08
   rank: 8
   name: yev26m_0720-640
-  file: models/榜单/08_第8名_yev26m_0720-640.onnx
+  file: models/games/delta_force/08_第8名_yev26m_0720-640.onnx
   available: true
   size_mb: 81.7
   input_hw:
@@ -963,10 +1250,53 @@ models:
       mlprogram: 33.31
       mlprogram+static: 33.4
       cpu_only: 459.27
+    healthcheck_p50_ms: 30.663
+    healthcheck_p95_ms: 31.751
+    healthcheck_status: benchmarked
+  game_id: delta_force
+  validation_status: ready
+  sha256: 66c1fcfd9eb5faf75ae34ed48ec5a15cdfd3d4b78a49e9fede36201c74b13932
+  archived: false
+  candidate_rank: 8
+  ranking_status: awaiting_labeled_dataset
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+    - label: 队友类别
+      source: onnx_class_metadata
+      class_ids:
+      - 2
+      verified_in_game: false
+    - label: 倒地类别
+      source: onnx_class_metadata
+      class_ids:
+      - 5
+      verified_in_game: false
+    - label: 人机类别
+      source: onnx_class_metadata
+      class_ids:
+      - 3
+      verified_in_game: false
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
 - id: 09
   rank: 9
   name: SF_v26m_501_640
-  file: models/榜单/09_第9名_SF_v26m_501_640.onnx
+  file: models/games/delta_force/09_第9名_SF_v26m_501_640.onnx
   available: true
   size_mb: 81.7
   input_hw:
@@ -1099,10 +1429,43 @@ models:
       mlprogram: 33.43
       mlprogram+static: 33.41
       cpu_only: 457.03
+    healthcheck_p50_ms: 30.528
+    healthcheck_p95_ms: 31.976
+    healthcheck_status: benchmarked
+  game_id: delta_force
+  validation_status: ready
+  sha256: a154f4600189c2f4ef50964acd04cf17934399268bbed81c7c234776abf09f95
+  archived: false
+  candidate_rank: 10
+  ranking_status: awaiting_labeled_dataset
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 队友类别
+      source: onnx_class_metadata
+      class_ids:
+      - 2
+      verified_in_game: false
+    - label: 倒地类别
+      source: onnx_class_metadata
+      class_ids:
+      - 4
+      verified_in_game: false
+    - label: 人机类别
+      source: onnx_class_metadata
+      class_ids:
+      - 3
+      verified_in_game: false
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
 - id: '10'
   rank: 10
   name: YE_v11m_GY_640x640
-  file: models/榜单/10_第10名_YE_v11m_GY_640x640.onnx
+  file: models/games/delta_force/10_第10名_YE_v11m_GY_640x640.onnx
   available: true
   size_mb: 80.4
   input_hw:
@@ -1214,11 +1577,51 @@ models:
       mlprogram: 32.3
       mlprogram+static: 31.83
       cpu_only: 456.14
+    healthcheck_p50_ms: 29.931
+    healthcheck_p95_ms: 30.612
+    healthcheck_status: benchmarked
+  game_id: delta_force
+  validation_status: ready
+  sha256: 35309d4d93d283e4b25c00dee09aeb8da97652bcb8790599134fa6351d2ee588
+  archived: false
+  candidate_rank: 9
+  ranking_status: awaiting_labeled_dataset
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+    - label: 队友类别
+      source: onnx_class_metadata
+      class_ids:
+      - 2
+      verified_in_game: false
+    - label: 倒地类别
+      source: onnx_class_metadata
+      class_ids:
+      - 5
+      verified_in_game: false
+    - label: 人机类别
+      source: onnx_class_metadata
+      class_ids:
+      - 3
+      verified_in_game: false
 - id: '11'
   rank: 11
   name: HJ0320V8_416
-  file: models/榜单/11_第11名_HJ0320V8_416.onnx
-  available: true
+  file: models/archive/delta_force/11_第11名_HJ0320V8_416.onnx
+  available: false
   size_mb: 44.7
   input_hw:
   - 416
@@ -1318,11 +1721,26 @@ models:
       mlprogram: 8.22
       mlprogram+static: 8.16
       cpu_only: 88.44
+    healthcheck_p50_ms: 3.743
+    healthcheck_p95_ms: 3.902
+    healthcheck_status: benchmarked
+  game_id: delta_force
+  validation_status: ready
+  sha256: c0c73ce48dfbb4c325a9ae96c63567d3e5ac37d33bbe09bd3fbc071aea60371d
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
 - id: '12'
   rank: 12
   name: xc_V11m_416_fp16
-  file: models/榜单/12_第12名_xc_V11m_416_fp16.onnx
-  available: true
+  file: models/archive/delta_force/12_第12名_xc_V11m_416_fp16.onnx
+  available: false
   size_mb: 40.2
   input_hw:
   - 416
@@ -1462,7 +1880,5747 @@ models:
       mlprogram: 6.56
       mlprogram+static: 6.5
       cpu_only: 205.14
-ranking_top:
+    healthcheck_p50_ms: 203.487
+    healthcheck_p95_ms: 205.347
+    healthcheck_status: benchmarked
+  game_id: delta_force
+  validation_status: ready
+  sha256: b7db97c5c356add06b632b3278f767a3b772d9738854142578c5aa7fdd420677
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      - 5
+      verified_in_game: false
+    - label: 队友类别
+      source: onnx_class_metadata
+      class_ids:
+      - 2
+      verified_in_game: false
+    - label: 倒地类别
+      source: onnx_class_metadata
+      class_ids:
+      - 3
+      verified_in_game: false
+    - label: 人机类别
+      source: onnx_class_metadata
+      class_ids:
+      - 9
+      verified_in_game: false
+    - label: 闪光/灯类别
+      source: onnx_class_metadata
+      class_ids:
+      - 7
+      verified_in_game: false
+- id: apex:3caa3b6af740
+  rank: 99
+  game_id: apex
+  name: '416'
+  class_table: []
+  classes: []
+  exclude_classes: []
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta: {}
+  nc_output: 0
+  sha256: 3caa3b6af7407b2e621c94133e40dd62b8753f2474d4b54110480f5631336210
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/3caa3b6af740_416.onnx
+  available: false
+  validation_status: needs_metadata
+  input_hw:
+  - 640
+  - 640
+  output_shape: []
+  layout: auto
+  head: auto
+  size_mb: 6.94
+  warnings:
+  - 'InvalidProtobuf: [ONNXRuntimeError] : 7 : INVALID_PROTOBUF : Load model from
+    /Users/lsj/Documents/DSH/自瞄后端/df-aim-work/models/incoming/apex/APEX onnx/APEX
+    onnx/416.onnx failed:Protobuf parsing failed.'
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  - 未观察到CoreML执行或图支持，不纳入Mac候选
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: null
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: null
+    healthcheck_p95_ms: null
+    healthcheck_status: failed
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:901acb636efc
+  rank: 99
+  game_id: apex
+  name: 7W图3类敌我0敌人1倒地2队友yolov5n6.2
+  class_table:
+  - id: 0
+    raw: '0'
+    role: unknown
+  - id: 1
+    raw: '1'
+    role: unknown
+  - id: 2
+    raw: '2'
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: '0'
+    1: '1'
+    2: '2'
+  nc_output: 3
+  sha256: 901acb636efcb0323dd2c72903917c52e5d5ed5eec9ef060fe9f2e3d6f52197e
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/901acb636efc_7W图3类敌我0敌人1倒地2队友yolov5n6.2.onnx
+  available: false
+  validation_status: needs_decoder
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 25200
+  - 8
+  layout: unverified
+  head: auto
+  size_mb: 7.15
+  warnings:
+  - 图可运行，但缺少类表或输入/解码器尚未适配
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 8.652
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 8.652
+    healthcheck_p95_ms: 9.799
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 敌我区分声明
+      source: filename_claim_only
+      verified_in_game: false
+- id: apex:6c171edc3b45
+  rank: 99
+  game_id: apex
+  name: AIS_APEX_yolov9n_dw
+  class_table:
+  - id: 0
+    raw: ctbody
+    role: unknown
+  - id: 1
+    raw: tbody
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: ctbody
+    1: tbody
+  nc_output: 2
+  sha256: 6c171edc3b45656cbf87d7395a68f25bb17f17a29d611de7de82f62c70395135
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/6c171edc3b45_AIS_APEX_yolov9n_dw.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 10647
+  - 7
+  layout: yolo
+  head: v5
+  size_mb: 8.55
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 5.169
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 5.169
+    healthcheck_p95_ms: 5.855
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      verified_in_game: false
+- id: apex:4ad5b6201738
+  rank: 99
+  game_id: apex
+  name: APEX-tiny_416_416
+  class_table: []
+  classes: []
+  exclude_classes: []
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta: {}
+  nc_output: 0
+  sha256: 4ad5b6201738b87e92d9fc360dd5c1b71a5b3ad21d10dac4ba44824cc0a40d57
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/4ad5b6201738_APEX-tiny_416_416.onnx
+  available: false
+  validation_status: needs_metadata
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 3549
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 19.2
+  warnings:
+  - 图可运行，但缺少类表或输入/解码器尚未适配
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 10.575
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 10.575
+    healthcheck_p95_ms: 11.532
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: apex:cdb810e30bfc
+  rank: 99
+  game_id: apex
+  name: APEX
+  class_table:
+  - id: 0
+    raw: '0'
+    role: unknown
+  - id: 1
+    raw: '1'
+    role: unknown
+  - id: 2
+    raw: '2'
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: '0'
+    1: '1'
+    2: '2'
+  nc_output: 3
+  sha256: cdb810e30bfca2dd8846b83793f13d4779bd855aaef0fd10402b6124b61af72c
+  archived: false
+  candidate_rank: 4
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/apex/cdb810e30bfc_APEX.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 6300
+  - 8
+  layout: yolo
+  head: v5
+  size_mb: 6.84
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 1.432
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 1.432
+    healthcheck_p95_ms: 1.638
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:015d48a7a629
+  rank: 99
+  game_id: apex
+  name: APEX_YOLOV8_N_256_FP32
+  class_table:
+  - id: 0
+    raw: allies
+    role: unknown
+  - id: 1
+    raw: enemy
+    role: unknown
+  - id: 2
+    raw: tag
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: allies
+    1: enemy
+    2: tag
+  nc_output: 3
+  sha256: 015d48a7a629f0d2f83916bd5af55619324903999252b15f6a15b2f9b504c0b5
+  archived: false
+  candidate_rank: 9
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/apex/015d48a7a629_APEX_YOLOV8_N_256_FP32.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 256
+  - 256
+  output_shape:
+  - 1
+  - 7
+  - 1344
+  layout: yolo
+  head: v8
+  size_mb: 11.54
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.228
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.228
+    healthcheck_p95_ms: 2.4
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:e8083bb478de
+  rank: 99
+  game_id: apex
+  name: APEX_YOLOV8_S_256_FP32
+  class_table:
+  - id: 0
+    raw: allies
+    role: unknown
+  - id: 1
+    raw: enemy
+    role: unknown
+  - id: 2
+    raw: tag
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: allies
+    1: enemy
+    2: tag
+  nc_output: 3
+  sha256: e8083bb478dee4b6e060cda2276a20422444aa7109359df2ce75417546b64d4c
+  archived: false
+  candidate_rank: 5
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/apex/e8083bb478de_APEX_YOLOV8_S_256_FP32.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 256
+  - 256
+  output_shape:
+  - 1
+  - 7
+  - 1344
+  layout: yolo
+  head: v8
+  size_mb: 42.52
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 1.77
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 1.77
+    healthcheck_p95_ms: 1.933
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:a4d29071636c
+  rank: 99
+  game_id: apex
+  name: APEX_yolov7
+  class_table: []
+  classes: []
+  exclude_classes: []
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta: {}
+  nc_output: 0
+  sha256: a4d29071636c1af52f5d3ec8aaa49ac01954f4a5971bf6594eae7637140d546b
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/a4d29071636c_APEX_yolov7.onnx
+  available: false
+  validation_status: needs_metadata
+  input_hw:
+  - 640
+  - 640
+  output_shape: []
+  layout: auto
+  head: auto
+  size_mb: 30.73
+  warnings:
+  - 'InvalidProtobuf: [ONNXRuntimeError] : 7 : INVALID_PROTOBUF : Load model from
+    /Users/lsj/Documents/DSH/自瞄后端/df-aim-work/models/incoming/apex/APEX onnx/APEX
+    onnx/APEX_yolov7.onnx failed:Protobuf parsing failed.'
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  - 未观察到CoreML执行或图支持，不纳入Mac候选
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: null
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: null
+    healthcheck_p95_ms: null
+    healthcheck_status: failed
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:db719ad9ae9a
+  rank: 99
+  game_id: apex
+  name: Apex Legends (20k) by brock
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: db719ad9ae9a3afc825d8fc8017e16a32cd674931586adb70896f73ea063eb1f
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/db719ad9ae9a_Apex Legends (20k) by brock.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.66
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.372
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.372
+    healthcheck_p95_ms: 4.661
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:b63c5bd82c6b
+  rank: 99
+  game_id: apex
+  name: Apex7W
+  class_table:
+  - id: 0
+    raw: '0'
+    role: unknown
+  - id: 1
+    raw: '1'
+    role: unknown
+  - id: 2
+    raw: '2'
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: '0'
+    1: '1'
+    2: '2'
+  nc_output: 3
+  sha256: b63c5bd82c6b2b2ac4e1ca4d2a6c1b5d3919267a4c508d88d1ccae4941a8f26f
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/b63c5bd82c6b_Apex7W.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 6300
+  - 8
+  layout: yolo
+  head: v5
+  size_mb: 6.86
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.888
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.888
+    healthcheck_p95_ms: 3.058
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:3900c3cb26de
+  rank: 99
+  game_id: apex
+  name: ApexV8_143k
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 3900c3cb26de30cb4eadaacd6ae3ae2f1748cec1654da5eb6beaf6eeed435dfb
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/3900c3cb26de_ApexV8_143k.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 21.37
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  - 未观察到CoreML执行或图支持，不纳入Mac候选
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 196.657
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 196.657
+    healthcheck_p95_ms: 199.098
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:0cf322171d8b
+  rank: 99
+  game_id: apex
+  name: Apex_高配
+  class_table: []
+  classes: []
+  exclude_classes: []
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta: {}
+  nc_output: 0
+  sha256: 0cf322171d8b370609a5f24ad329bb227a5a794ce66f2c2827895d8590bcd2f1
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/0cf322171d8b_Apex_高配.onnx
+  available: false
+  validation_status: needs_metadata
+  input_hw:
+  - 640
+  - 640
+  output_shape: []
+  layout: auto
+  head: auto
+  size_mb: 26.97
+  warnings:
+  - 'InvalidProtobuf: [ONNXRuntimeError] : 7 : INVALID_PROTOBUF : Load model from
+    /Users/lsj/Documents/DSH/自瞄后端/df-aim-work/models/incoming/apex/APEX onnx/APEX
+    onnx/Apex_高配.onnx failed:Protobuf parsing failed.'
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  - 未观察到CoreML执行或图支持，不纳入Mac候选
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: null
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: null
+    healthcheck_p95_ms: null
+    healthcheck_status: failed
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:944ed094820a
+  rank: 99
+  game_id: apex
+  name: Apex外服
+  class_table: []
+  classes: []
+  exclude_classes: []
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta: {}
+  nc_output: 0
+  sha256: 944ed094820a3bb902c893c66b54c5e7603e04d1062c9c245526eb4a5d3f533c
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/944ed094820a_Apex外服.onnx
+  available: false
+  validation_status: needs_metadata
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 6300
+  - 6
+  layout: unverified
+  head: auto
+  size_mb: 26.88
+  warnings:
+  - 图可运行，但缺少类表或输入/解码器尚未适配
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.104
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.104
+    healthcheck_p95_ms: 2.127
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:c68bd39dbe49
+  rank: 99
+  game_id: apex
+  name: apex (1)
+  class_table: []
+  classes: []
+  exclude_classes: []
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta: {}
+  nc_output: 0
+  sha256: c68bd39dbe49196ecf9b212a357775cad6559c818046d969a8695c684f59eebc
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/c68bd39dbe49_apex (1).onnx
+  available: false
+  validation_status: needs_metadata
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 3549
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 3.43
+  warnings:
+  - 图可运行，但缺少类表或输入/解码器尚未适配
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 3.945
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 3.945
+    healthcheck_p95_ms: 4.06
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: apex:a5b3ce229c01
+  rank: 99
+  game_id: apex
+  name: apex-yolo26s-320
+  class_table:
+  - id: 0
+    raw: '0'
+    role: unknown
+  - id: 1
+    raw: '1'
+    role: unknown
+  - id: 2
+    raw: '2'
+    role: unknown
+  - id: 3
+    raw: '3'
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: '0'
+    1: '1'
+    2: '2'
+    3: '3'
+  nc_output: 4
+  sha256: a5b3ce229c018d3b1666f0459ad7f9ed8f12c8e55acbd9b94a119f8a430b0e17
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/a5b3ce229c01_apex-yolo26s-320.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 36.28
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 5.023
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 5.023
+    healthcheck_p95_ms: 5.21
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: apex:d6af03497012
+  rank: 99
+  game_id: apex
+  name: apex10w_yolov5
+  class_table:
+  - id: 0
+    raw: '0'
+    role: unknown
+  - id: 1
+    raw: '1'
+    role: unknown
+  - id: 2
+    raw: '2'
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: '0'
+    1: '1'
+    2: '2'
+  nc_output: 3
+  sha256: d6af0349701214dd7e5650befe0c3e76973bf9913eaa7cba68fb9003584d3b92
+  archived: false
+  candidate_rank: 7
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/apex/d6af03497012_apex10w_yolov5.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 6300
+  - 8
+  layout: yolo
+  head: v5
+  size_mb: 26.91
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.065
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.065
+    healthcheck_p95_ms: 2.08
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:5f5f2955bf8c
+  rank: 99
+  game_id: apex
+  name: apex320n
+  class_table:
+  - id: 0
+    raw: target
+    role: unknown
+  - id: 1
+    raw: teammate
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: target
+    1: teammate
+  nc_output: 2
+  sha256: 5f5f2955bf8cf886096bf2f1e0a56f8244d7dc0e5f2c68c485e4ef88f57e02f9
+  archived: false
+  candidate_rank: 3
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/apex/5f5f2955bf8c_apex320n.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 6300
+  - 7
+  layout: yolo
+  head: v5
+  size_mb: 6.86
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 1.339
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 1.339
+    healthcheck_p95_ms: 1.35
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 队友类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+- id: apex:d24e02ec69a9
+  rank: 99
+  game_id: apex
+  name: apex_v11s_320
+  class_table:
+  - id: 0
+    raw: '0'
+    role: unknown
+  - id: 1
+    raw: '1'
+    role: unknown
+  - id: 2
+    raw: '2'
+    role: unknown
+  - id: 3
+    raw: '3'
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: '0'
+    1: '1'
+    2: '2'
+    3: '3'
+  nc_output: 4
+  sha256: d24e02ec69a9db0df761b379fdd7dcca535fd15ef5e11b086aaaa79174130b3a
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/d24e02ec69a9_apex_v11s_320.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 8
+  - 2100
+  layout: yolo
+  head: v8
+  size_mb: 36.05
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.075
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.075
+    healthcheck_p95_ms: 4.414
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 色盲画面适配声明
+      source: package_path_claim_only
+      verified_in_game: false
+- id: apex:a3dd79af6139
+  rank: 99
+  game_id: apex
+  name: apex_v11s_416
+  class_table:
+  - id: 0
+    raw: '0'
+    role: unknown
+  - id: 1
+    raw: '1'
+    role: unknown
+  - id: 2
+    raw: '2'
+    role: unknown
+  - id: 3
+    raw: '3'
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: '0'
+    1: '1'
+    2: '2'
+    3: '3'
+  nc_output: 4
+  sha256: a3dd79af613972b2642cc38fe2209eb68e1e96f947b0a31afa5f654f17cf9d30
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/a3dd79af6139_apex_v11s_416.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 8
+  - 3549
+  layout: yolo
+  head: v8
+  size_mb: 36.08
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 6.191
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 6.191
+    healthcheck_p95_ms: 6.582
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 色盲画面适配声明
+      source: package_path_claim_only
+      verified_in_game: false
+- id: apex:827c5b182a38
+  rank: 99
+  game_id: apex
+  name: apex_v11s_640(2)
+  class_table:
+  - id: 0
+    raw: '0'
+    role: unknown
+  - id: 1
+    raw: '1'
+    role: unknown
+  - id: 2
+    raw: '2'
+    role: unknown
+  - id: 3
+    raw: '3'
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: '0'
+    1: '1'
+    2: '2'
+    3: '3'
+  nc_output: 4
+  sha256: 827c5b182a3842b359ea0de4ebf260d037d580ae0346050d94350f7a56e88d04
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/827c5b182a38_apex_v11s_640(2).onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 8
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 36.18
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 15.276
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 15.276
+    healthcheck_p95_ms: 17.745
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 色盲画面适配声明
+      source: package_path_claim_only
+      verified_in_game: false
+- id: apex:fb905601d5c8
+  rank: 99
+  game_id: apex
+  name: apex_v5_320吊打群里其他apex模型
+  class_table:
+  - id: 0
+    raw: '0'
+    role: unknown
+  - id: 1
+    raw: '1'
+    role: unknown
+  - id: 2
+    raw: '2'
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: '0'
+    1: '1'
+    2: '2'
+  nc_output: 3
+  sha256: fb905601d5c8732c261b2a8bec3c2de9555626fe0109805186217376ace9d3ff
+  archived: false
+  candidate_rank: 8
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/apex/fb905601d5c8_apex_v5_320吊打群里其他apex模型.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 6300
+  - 8
+  layout: yolo
+  head: v5
+  size_mb: 26.91
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.086
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.086
+    healthcheck_p95_ms: 2.17
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:75069fe6cda2
+  rank: 99
+  game_id: apex
+  name: apex_yolov5_速度最快
+  class_table: []
+  classes: []
+  exclude_classes: []
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta: {}
+  nc_output: 0
+  sha256: 75069fe6cda292fcf5d2045d6a70c95e315fd97a25a7f7b8b3913f5850dbe944
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/75069fe6cda2_apex_yolov5_速度最快.onnx
+  available: false
+  validation_status: needs_metadata
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 10647
+  - 6
+  layout: unverified
+  head: auto
+  size_mb: 6.92
+  warnings:
+  - 图可运行，但缺少类表或输入/解码器尚未适配
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.014
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.014
+    healthcheck_p95_ms: 2.217
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:793b71eb8989
+  rank: 99
+  game_id: apex
+  name: apex_yolov5n_
+  class_table: []
+  classes: []
+  exclude_classes: []
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta: {}
+  nc_output: 0
+  sha256: 793b71eb8989c4ed1222cb7a536247270762e902678e011813c1407c85654d7e
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/793b71eb8989_apex_yolov5n_.onnx
+  available: false
+  validation_status: needs_metadata
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 10647
+  - 8
+  layout: unverified
+  head: auto
+  size_mb: 6.84
+  warnings:
+  - 图可运行，但缺少类表或输入/解码器尚未适配
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.029
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.029
+    healthcheck_p95_ms: 2.111
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:cf8c75610b35
+  rank: 99
+  game_id: apex
+  name: apexv11s416
+  class_table:
+  - id: 0
+    raw: '0'
+    role: unknown
+  - id: 1
+    raw: '1'
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: '0'
+    1: '1'
+  nc_output: 2
+  sha256: cf8c75610b352a663818257a81e07500ba76b630ff3ec55c20b0f57fbc55aaf5
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/cf8c75610b35_apexv11s416.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 6
+  - 3549
+  layout: yolo
+  head: v8
+  size_mb: 36.08
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 6.241
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 6.241
+    healthcheck_p95_ms: 6.355
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:4809872f2f7a
+  rank: 99
+  game_id: apex
+  name: im_apex_yolox_tiny
+  class_table: []
+  classes: []
+  exclude_classes: []
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta: {}
+  nc_output: 0
+  sha256: 4809872f2f7a8184434b6e0e8f348a31c53b0255a56b904aa2f5ea1a0d73d1c6
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/4809872f2f7a_im_apex_yolox_tiny.onnx
+  available: false
+  validation_status: needs_metadata
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 3549
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 19.24
+  warnings:
+  - 图可运行，但缺少类表或输入/解码器尚未适配
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.754
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.754
+    healthcheck_p95_ms: 2.884
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: apex:3028a76d7963
+  rank: 99
+  game_id: apex
+  name: v11_640_ApexLegendsOrbeet_10k
+  class_table:
+  - id: 0
+    raw: enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: enemy
+  nc_output: 1
+  sha256: 3028a76d796323961c88042db72fa6942b4a48f491f0c10747a7c3df5fdf490d
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/3028a76d7963_v11_640_ApexLegendsOrbeet_10k.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 36.17
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 16.11
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 16.11
+    healthcheck_p95_ms: 18.561
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:7d2235aa0a14
+  rank: 99
+  game_id: apex
+  name: v11_640_ApexLegendsOrbeet_15k
+  class_table:
+  - id: 0
+    raw: enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: enemy
+  nc_output: 1
+  sha256: 7d2235aa0a149c7c53e1282daf027beaeb643e200c7e20ce0d32c82d4f54824d
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/7d2235aa0a14_v11_640_ApexLegendsOrbeet_15k.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 36.17
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 16.033
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 16.033
+    healthcheck_p95_ms: 18.344
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:438712c3ac2b
+  rank: 99
+  game_id: apex
+  name: v11_640_Apex_100k_v1
+  class_table:
+  - id: 0
+    raw: '0'
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: '0'
+  nc_output: 1
+  sha256: 438712c3ac2b98dbbc75ac8055940689157d28cc9b9e3f081def01dc672b4f33
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/438712c3ac2b_v11_640_Apex_100k_v1.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 10.09
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 7.485
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 7.485
+    healthcheck_p95_ms: 7.745
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:e01451ea693d
+  rank: 99
+  game_id: apex
+  name: v11_640_Apex_Rework_2025_v2
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: e01451ea693deebb5fe12a9b024981028911aaaa9cc96147c7a033873af7fe06
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/e01451ea693d_v11_640_Apex_Rework_2025_v2.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 10.09
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 7.996
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 7.996
+    healthcheck_p95_ms: 8.519
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:3cc650745b1c
+  rank: 99
+  game_id: apex
+  name: v8_640_APEX_RECON_BASE_v2
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 3cc650745b1cfa194a99dd85df11d5094d8ce6ba84f7ed013cff8830576213bb
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/3cc650745b1c_v8_640_APEX_RECON_BASE_v2.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.68
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.061
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.061
+    healthcheck_p95_ms: 4.514
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:68a3a7aae18e
+  rank: 99
+  game_id: apex
+  name: v8_640_Apex-DNU-2024
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 68a3a7aae18ec8c86503b2ab6972a35275603ebab329ed511651524c744018f5
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/68a3a7aae18e_v8_640_Apex-DNU-2024.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.67
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.139
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.139
+    healthcheck_p95_ms: 4.268
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:66adbd0aa2a6
+  rank: 99
+  game_id: apex
+  name: v8_640_ApexV2
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 66adbd0aa2a62706a88bdecf82a6f241014c8f227ae416af427acfdbd4d5ed37
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/66adbd0aa2a6_v8_640_ApexV2.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.67
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.037
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.037
+    healthcheck_p95_ms: 4.342
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:794182e9e85d
+  rank: 99
+  game_id: apex
+  name: v8_640_Apex_42k
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 794182e9e85d0dfea8f4092c713f5bcc85454768eb0cef0655981b0d3116c3eb
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/794182e9e85d_v8_640_Apex_42k.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.67
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.741
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.741
+    healthcheck_p95_ms: 5.043
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:0fa6fd176aab
+  rank: 99
+  game_id: apex
+  name: v8_640_Apex_Legends_Soft_Aim
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 0fa6fd176aabe47565ec9aa58f79161e7a30d0d77bf36c2b64121ddf8cb9f538
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/0fa6fd176aab_v8_640_Apex_Legends_Soft_Aim.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.67
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.675
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.675
+    healthcheck_p95_ms: 4.813
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:5fb842541f67
+  rank: 99
+  game_id: apex
+  name: v8_640_Apex_S23_17k
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 5fb842541f673cd3b6bb5e169d7f485b37f7485798ef2ae6b95752bdaa3998b8
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/5fb842541f67_v8_640_Apex_S23_17k.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 42.65
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 7.537
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 7.537
+    healthcheck_p95_ms: 8.039
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:66facdc25c47
+  rank: 99
+  game_id: apex
+  name: v8_640_ApxV4
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 66facdc25c478fedc83741ce8c141043a96e730ceaa6c579aed525f9e9304408
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/66facdc25c47_v8_640_ApxV4.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.67
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.463
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.463
+    healthcheck_p95_ms: 4.831
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:79f85207436b
+  rank: 99
+  game_id: apex
+  name: v8_640_ApxV5-22k-Harlan
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 79f85207436bf5edc0df88bf2d7cde3dd2bc495a3db67a54d628a35784ba8b9a
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/79f85207436b_v8_640_ApxV5-22k-Harlan.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.67
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.572
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.572
+    healthcheck_p95_ms: 4.804
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:32ada60f2cdf
+  rank: 99
+  game_id: apex
+  name: v8_640_ApxV6
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 32ada60f2cdfe61850db17e8b893a36bab8af5868d88a79d8c0841e996dd11ab
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/32ada60f2cdf_v8_640_ApxV6.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.67
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 3.882
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 3.882
+    healthcheck_p95_ms: 4.312
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:566b13040049
+  rank: 99
+  game_id: apex
+  name: v8_640_ApxV7Harlan
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 566b13040049402e85b46f4542a1656e4e4e48cf2af1fd78f4a48e9feb8ac1e9
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/566b13040049_v8_640_ApxV7Harlan.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.67
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.335
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.335
+    healthcheck_p95_ms: 4.577
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:a8544ab2b829
+  rank: 99
+  game_id: apex
+  name: v8_640_apex
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: a8544ab2b829590137a599f184923bc543b471c09d44d127dcdb6ddad0609d99
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/a8544ab2b829_v8_640_apex.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.67
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.024
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.024
+    healthcheck_p95_ms: 4.217
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:dabe9e2c7870
+  rank: 99
+  game_id: apex
+  name: v8_640_apex_by_5pr
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: dabe9e2c787001591f5eb1d59e06a0f34098dc89bcf6c5800e168cc31da5c49b
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/dabe9e2c7870_v8_640_apex_by_5pr.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.67
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.184
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.184
+    healthcheck_p95_ms: 4.56
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: apex:870a3924d277
+  rank: 99
+  game_id: apex
+  name: APEXV26S 256
+  class_table:
+  - id: 0
+    raw: 敌人
+    role: unknown
+  - id: 1
+    raw: 队友
+    role: unknown
+  - id: 2
+    raw: 倒地
+    role: unknown
+  - id: 3
+    raw: 装置
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: 敌人
+    1: 队友
+    2: 倒地
+    3: 装置
+  nc_output: 4
+  sha256: 870a3924d2777cf1e8881243dd7970758e8afe108925de0cb49dc576f45384e8
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/870a3924d277_APEXV26S 256.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 256
+  - 256
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 36.27
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 3.316
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 3.316
+    healthcheck_p95_ms: 3.551
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 队友类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+    - label: 倒地类别
+      source: onnx_class_metadata
+      class_ids:
+      - 2
+      verified_in_game: false
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: apex:992c84c57551
+  rank: 99
+  game_id: apex
+  name: Apex_v26m_416_.
+  class_table:
+  - id: 0
+    raw: di
+    role: unknown
+  - id: 1
+    raw: wo
+    role: unknown
+  - id: 2
+    raw: daodi
+    role: unknown
+  - id: 3
+    raw: fake
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: di
+    1: wo
+    2: daodi
+    3: fake
+  nc_output: 4
+  sha256: 992c84c575515cf119ada6205a2446ba0dbc39769ea58df45632e3c0314066dd
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/992c84c57551_Apex_v26m_416_..onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 77.8
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 14.395
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 14.395
+    healthcheck_p95_ms: 15.224
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 倒地类别
+      source: onnx_class_metadata
+      class_ids:
+      - 2
+      verified_in_game: false
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: apex:3070d5d42ea1
+  rank: 99
+  game_id: apex
+  name: apex_v11s_256
+  class_table:
+  - id: 0
+    raw: '0'
+    role: unknown
+  - id: 1
+    raw: '1'
+    role: unknown
+  - id: 2
+    raw: '2'
+    role: unknown
+  - id: 3
+    raw: '3'
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: '0'
+    1: '1'
+    2: '2'
+    3: '3'
+  nc_output: 4
+  sha256: 3070d5d42ea1f4ae693b356be6d2fb876cbd644f90218b46290ddeb8666a3e46
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/3070d5d42ea1_apex_v11s_256.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 256
+  - 256
+  output_shape:
+  - 1
+  - 8
+  - 1344
+  layout: yolo
+  head: v8
+  size_mb: 36.04
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.885
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.885
+    healthcheck_p95_ms: 3.003
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 色盲画面适配声明
+      source: package_path_claim_only
+      verified_in_game: false
+- id: apex:842f6dcc765f
+  rank: 99
+  game_id: apex
+  name: Apex_128
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 842f6dcc765f3eee4d780a1aca52479717637c721a6a7e2690d7639044400320
+  archived: false
+  candidate_rank: 1
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/apex/842f6dcc765f_Apex_128.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 128
+  - 128
+  output_shape:
+  - 1
+  - 5
+  - 336
+  layout: yolo
+  head: v8
+  size_mb: 11.54
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 0.903
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 0.903
+    healthcheck_p95_ms: 1.029
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 色盲画面适配声明
+      source: package_path_claim_only
+      verified_in_game: false
+- id: apex:f887bcd3b816
+  rank: 99
+  game_id: apex
+  name: Apex_192
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: f887bcd3b8162328ca97fd18f7369c2f04cc727e90ca2c5d9612117add10b210
+  archived: false
+  candidate_rank: 2
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/apex/f887bcd3b816_Apex_192.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 192
+  - 192
+  output_shape:
+  - 1
+  - 5
+  - 756
+  layout: yolo
+  head: v8
+  size_mb: 11.55
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 0.97
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 0.97
+    healthcheck_p95_ms: 1.015
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 色盲画面适配声明
+      source: package_path_claim_only
+      verified_in_game: false
+- id: apex:634dcff6f690
+  rank: 99
+  game_id: apex
+  name: Apex_224
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 634dcff6f690aa1e46f05dacf96cbc74ad164bff78bdfce8149ddae6ec845071
+  archived: false
+  candidate_rank: 6
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/apex/634dcff6f690_Apex_224.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 224
+  - 224
+  output_shape:
+  - 1
+  - 5
+  - 1029
+  layout: yolo
+  head: v8
+  size_mb: 11.56
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 1.995
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 1.995
+    healthcheck_p95_ms: 2.019
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 色盲画面适配声明
+      source: package_path_claim_only
+      verified_in_game: false
+- id: apex:4663257f5ba8
+  rank: 99
+  game_id: apex
+  name: Apex_256
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 4663257f5ba8cb1ed9f07d0b5849eb0aa9c35e10daa8ccd90b7370e15f6ecd3e
+  archived: false
+  candidate_rank: 10
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/apex/4663257f5ba8_Apex_256.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 256
+  - 256
+  output_shape:
+  - 1
+  - 5
+  - 1344
+  layout: yolo
+  head: v8
+  size_mb: 11.56
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.277
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.277
+    healthcheck_p95_ms: 2.338
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 色盲画面适配声明
+      source: package_path_claim_only
+      verified_in_game: false
+- id: apex:b4a9000bb8bf
+  rank: 99
+  game_id: apex
+  name: Apex_320
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: b4a9000bb8bf5374220b632c2b15cdc3659866df2485820d802bf7dffd6874ea
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/b4a9000bb8bf_Apex_320.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 5
+  - 2100
+  layout: yolo
+  head: v8
+  size_mb: 11.58
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 3.521
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 3.521
+    healthcheck_p95_ms: 3.681
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 色盲画面适配声明
+      source: package_path_claim_only
+      verified_in_game: false
+- id: apex:6bfbce5709af
+  rank: 99
+  game_id: apex
+  name: Apex_384
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 6bfbce5709af2136eaf473af8b5f1853453fd43ca5e0e6064568068367e2559e
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/6bfbce5709af_Apex_384.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 384
+  - 384
+  output_shape:
+  - 1
+  - 5
+  - 3024
+  layout: yolo
+  head: v8
+  size_mb: 11.59
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.673
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.673
+    healthcheck_p95_ms: 4.705
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 色盲画面适配声明
+      source: package_path_claim_only
+      verified_in_game: false
+- id: apex:cdebaff52293
+  rank: 99
+  game_id: apex
+  name: Apex_416
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: cdebaff52293d744b0a12d30e8a564c276f218bbcf25da6546b103b729ed0075
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/cdebaff52293_Apex_416.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 5
+  - 3549
+  layout: yolo
+  head: v8
+  size_mb: 11.6
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.923
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.923
+    healthcheck_p95_ms: 3.06
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 色盲画面适配声明
+      source: package_path_claim_only
+      verified_in_game: false
+- id: apex:a7f26000ee6e
+  rank: 99
+  game_id: apex
+  name: Apex_512
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: a7f26000ee6e7c5f76e8ff0668f824d60c25b1793f3e162a93f590e049bdfbae
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/a7f26000ee6e_Apex_512.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 512
+  - 512
+  output_shape:
+  - 1
+  - 5
+  - 5376
+  layout: yolo
+  head: v8
+  size_mb: 11.64
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.613
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.613
+    healthcheck_p95_ms: 3.029
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 色盲画面适配声明
+      source: package_path_claim_only
+      verified_in_game: false
+- id: apex:17d54a4e96b1
+  rank: 99
+  game_id: apex
+  name: Apex_640
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 17d54a4e96b17b92f798795341a4ee6568f71ab8e804997dcfd72b211a3a46aa
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/apex/17d54a4e96b1_Apex_640.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.7
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.276
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.276
+    healthcheck_p95_ms: 4.444
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 色盲画面适配声明
+      source: package_path_claim_only
+      verified_in_game: false
+- id: overwatch:ac5fe4626801
+  rank: 99
+  game_id: overwatch
+  name: yang0822_ow_v26s_320
+  class_table:
+  - id: 0
+    raw: ziji
+    role: unknown
+  - id: 1
+    raw: diren
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: ziji
+    1: diren
+  nc_output: 2
+  sha256: ac5fe46268013f19c9e2ebc2166dac6a0fb68be9688bda7a28ad0689ca1380fa
+  archived: false
+  candidate_rank: 4
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/overwatch/ac5fe4626801_yang0822_ow_v26s_320.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: v8
+  size_mb: 36.24
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.554
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.554
+    healthcheck_p95_ms: 4.899
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: overwatch:68609a202d79
+  rank: 99
+  game_id: overwatch
+  name: yang0822_ow_v26s_416
+  class_table:
+  - id: 0
+    raw: ziji
+    role: unknown
+  - id: 1
+    raw: diren
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: ziji
+    1: diren
+  nc_output: 2
+  sha256: 68609a202d792ed38c437a6ff01a39a2dc75bdb069eca5612e26fcf2e4e8d43c
+  archived: false
+  candidate_rank: 5
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/overwatch/68609a202d79_yang0822_ow_v26s_416.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: v8
+  size_mb: 36.26
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 7.401
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 7.401
+    healthcheck_p95_ms: 7.759
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: overwatch:bc365ebc0fac
+  rank: 99
+  game_id: overwatch
+  name: yang0822_ow_v26s_640
+  class_table:
+  - id: 0
+    raw: ziji
+    role: unknown
+  - id: 1
+    raw: diren
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: ziji
+    1: diren
+  nc_output: 2
+  sha256: bc365ebc0facf7faaeed06d04eedd6781ef74560dda6ff671395c7fcaea400df
+  archived: false
+  candidate_rank: 6
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/overwatch/bc365ebc0fac_yang0822_ow_v26s_640.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: v8
+  size_mb: 36.36
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 21.059
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 21.059
+    healthcheck_p95_ms: 22.611
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: overwatch:0ae9ab4aaf75
+  rank: 99
+  game_id: overwatch
+  name: OW2
+  class_table: []
+  classes: []
+  exclude_classes: []
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta: {}
+  nc_output: 0
+  sha256: 0ae9ab4aaf752b45260345ff1ce492649385b3cc768f81d11e1e658f902ab980
+  archived: false
+  candidate_rank: 7
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/overwatch/0ae9ab4aaf75_OW2.onnx
+  available: true
+  validation_status: needs_metadata
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 3549
+  - 7
+  layout: unverified
+  head: auto
+  size_mb: 8.58
+  warnings:
+  - 图可运行，但缺少类表或输入/解码器尚未适配
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 1.861
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 1.861
+    healthcheck_p95_ms: 1.918
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: overwatch:7506ba72ee51
+  rank: 99
+  game_id: overwatch
+  name: ow2_v8s_2c_320_1
+  class_table:
+  - id: 0
+    raw: me
+    role: unknown
+  - id: 1
+    raw: body
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: me
+    1: body
+  nc_output: 2
+  sha256: 7506ba72ee51627a3c7260c4ed709da416276db4809ee14ebe6aef1a04c70b97
+  archived: false
+  candidate_rank: 2
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/overwatch/7506ba72ee51_ow2_v8s_2c_320_1.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 6
+  - 2100
+  layout: yolo
+  head: v8
+  size_mb: 42.52
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.338
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.338
+    healthcheck_p95_ms: 2.435
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+- id: overwatch:60102c266884
+  rank: 99
+  game_id: overwatch
+  name: ow2_v8_256
+  class_table:
+  - id: 0
+    raw: me
+    role: unknown
+  - id: 1
+    raw: body
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: me
+    1: body
+  nc_output: 2
+  sha256: 60102c266884322f72d026b284309829f707ce921bb328b7ad17308e79007021
+  archived: false
+  candidate_rank: 1
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/overwatch/60102c266884_ow2_v8_256.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 256
+  - 256
+  output_shape:
+  - 1
+  - 6
+  - 1344
+  layout: yolo
+  head: v8
+  size_mb: 42.52
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 1.6
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 1.6
+    healthcheck_p95_ms: 1.655
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+- id: overwatch:54eaface7155
+  rank: 99
+  game_id: overwatch
+  name: ow2_v8_416
+  class_table:
+  - id: 0
+    raw: me
+    role: unknown
+  - id: 1
+    raw: body
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: me
+    1: body
+  nc_output: 2
+  sha256: 54eaface7155e20181de3f387843bdbac2e35e5daff508b0277dc01290f08bf8
+  archived: false
+  candidate_rank: 3
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/overwatch/54eaface7155_ow2_v8_416.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 6
+  - 3549
+  layout: yolo
+  head: v8
+  size_mb: 42.54
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 3.823
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 3.823
+    healthcheck_p95_ms: 4.064
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+- id: arena_breakout:33e138abef3a
+  rank: 99
+  game_id: arena_breakout
+  name: AnQu-320-V11-1敌
+  class_table:
+  - id: 0
+    raw: 队友
+    role: unknown
+  - id: 1
+    raw: 敌人
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: 队友
+    1: 敌人
+  nc_output: 2
+  sha256: 33e138abef3a9b93fcf38d0a5331e8461f9ef7345d4d83ff7e0a24989832a5ba
+  archived: false
+  candidate_rank: 5
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/arena_breakout/33e138abef3a_AnQu-320-V11-1敌.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 6
+  - 2100
+  layout: yolo
+  head: v8
+  size_mb: 36.03
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 3.804
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 3.804
+    healthcheck_p95_ms: 4.26
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 队友类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      verified_in_game: false
+- id: arena_breakout:688519e13006
+  rank: 99
+  game_id: arena_breakout
+  name: anquv11256
+  class_table:
+  - id: 0
+    raw: e_body
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: e_body
+  nc_output: 1
+  sha256: 688519e13006967d8817095643ee409c21dcfaeb0dc560370fbdace0b4f7dfc8
+  archived: false
+  candidate_rank: 3
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/arena_breakout/688519e13006_anquv11256.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 256
+  - 256
+  output_shape:
+  - 1
+  - 5
+  - 1344
+  layout: yolo
+  head: v8
+  size_mb: 9.94
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 1.987
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 1.987
+    healthcheck_p95_ms: 2.086
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      verified_in_game: false
+- id: arena_breakout:8470c6a962cb
+  rank: 99
+  game_id: arena_breakout
+  name: anquv5192
+  class_table: []
+  classes: []
+  exclude_classes: []
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta: {}
+  nc_output: 0
+  sha256: 8470c6a962cbdec43d20673570f86c23c93a145a3b1332e1daa183f1860adfe7
+  archived: false
+  candidate_rank: 10
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/arena_breakout/8470c6a962cb_anquv5192.onnx
+  available: true
+  validation_status: needs_metadata
+  input_hw:
+  - 192
+  - 192
+  output_shape:
+  - 1
+  - 2268
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 6.79
+  warnings:
+  - 图可运行，但缺少类表或输入/解码器尚未适配
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 0.799
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 0.799
+    healthcheck_p95_ms: 0.823
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: arena_breakout:82900bde1668
+  rank: 99
+  game_id: arena_breakout
+  name: anquv8256
+  class_table:
+  - id: 0
+    raw: e_body
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: e_body
+  nc_output: 1
+  sha256: 82900bde1668e0dd88e443846c42f82a0b66f73db7814ff9dc834b73cb73b113
+  archived: false
+  candidate_rank: 4
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/arena_breakout/82900bde1668_anquv8256.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 256
+  - 256
+  output_shape:
+  - 1
+  - 5
+  - 1344
+  layout: yolo
+  head: v8
+  size_mb: 11.54
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.189
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.189
+    healthcheck_p95_ms: 2.205
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      verified_in_game: false
+- id: arena_breakout:b3ce5b3e44f2
+  rank: 99
+  game_id: arena_breakout
+  name: anquv8320
+  class_table:
+  - id: 0
+    raw: a
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: a
+  nc_output: 1
+  sha256: b3ce5b3e44f2e6d2538ef5ca4b3c810c594d205b5324fb9a220782dcb8c9201b
+  archived: false
+  candidate_rank: 9
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/arena_breakout/b3ce5b3e44f2_anquv8320.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 5
+  - 2100
+  layout: yolo
+  head: v8
+  size_mb: 3.07
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 27.543
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 27.543
+    healthcheck_p95_ms: 28.283
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: arena_breakout:4564c758ce51
+  rank: 99
+  game_id: arena_breakout
+  name: anquv8320_0sugar_v4_0102
+  class_table:
+  - id: 0
+    raw: e_body
+    role: unknown
+  - id: 1
+    raw: e_head
+    role: unknown
+  - id: 2
+    raw: t_body
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: e_body
+    1: e_head
+    2: t_body
+  nc_output: 3
+  sha256: 4564c758ce512e838c48beed4fe8049271222825b33ed0a76bc0c8b8dc94dcdd
+  archived: false
+  candidate_rank: 2
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/arena_breakout/4564c758ce51_anquv8320_0sugar_v4_0102.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 7
+  - 2100
+  layout: yolo
+  head: v8
+  size_mb: 14.0
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 1.47
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 1.47
+    healthcheck_p95_ms: 1.546
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 2
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 2
+      verified_in_game: false
+- id: arena_breakout:d78ae4c561d4
+  rank: 99
+  game_id: arena_breakout
+  name: v8_640_ABI
+  class_table:
+  - id: 0
+    raw: '0'
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: '0'
+  nc_output: 1
+  sha256: d78ae4c561d4ce24726abe9240b8ac67f472223dfd098bf4a849dd6f406ff9b2
+  archived: false
+  candidate_rank: 6
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/arena_breakout/d78ae4c561d4_v8_640_ABI.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.67
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 3.804
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 3.804
+    healthcheck_p95_ms: 4.33
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: arena_breakout:a13c6c881efe
+  rank: 99
+  game_id: arena_breakout
+  name: v8_640_ABI_v3
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: a13c6c881efe7b4601a7a600f71d0a6af2d30470cfb2c1acaa3f24ca45809a6f
+  archived: false
+  candidate_rank: 8
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/arena_breakout/a13c6c881efe_v8_640_ABI_v3.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.68
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.134
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.134
+    healthcheck_p95_ms: 4.676
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: arena_breakout:254e9bda0a9c
+  rank: 99
+  game_id: arena_breakout
+  name: v8_640_ABIv2
+  class_table:
+  - id: 0
+    raw: Enemy
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: Enemy
+  nc_output: 1
+  sha256: 254e9bda0a9ca371c8c0ffa9baea6383a938ef8abe44924b2662ac45fb75a75a
+  archived: false
+  candidate_rank: 7
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/arena_breakout/254e9bda0a9c_v8_640_ABIv2.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 5
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.67
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 3.823
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 3.823
+    healthcheck_p95_ms: 3.884
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: arena_breakout:ca16d6c014cc
+  rank: 99
+  game_id: arena_breakout
+  name: 暗区v8(1)
+  class_table:
+  - id: 0
+    raw: a
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: a
+  nc_output: 1
+  sha256: ca16d6c014ccc647f3f434b6e19fb5c0accd8f1257c3f07f2ea3f9e0c4cf972d
+  archived: false
+  candidate_rank: 1
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/arena_breakout/ca16d6c014cc_暗区v8(1).onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 5
+  - 2100
+  layout: yolo
+  head: v8
+  size_mb: 11.56
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 1.428
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 1.428
+    healthcheck_p95_ms: 1.489
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features: []
+- id: cs2:b0d5e258e001
+  rank: 99
+  game_id: cs2
+  name: '320'
+  class_table:
+  - id: 0
+    raw: body
+    role: unknown
+  - id: 1
+    raw: head
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: body
+    1: head
+  nc_output: 2
+  sha256: b0d5e258e0019ff756061753d83c3826973911edb43e225ddf2c85110d392f9e
+  archived: false
+  candidate_rank: 9
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/cs2/b0d5e258e001_320.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 6300
+  - 7
+  layout: yolo
+  head: v5
+  size_mb: 27.06
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.001
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.001
+    healthcheck_p95_ms: 4.21
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      verified_in_game: false
+- id: cs2:7f75ce2e2214
+  rank: 99
+  game_id: cs2
+  name: 14w 320 v11 敌我 警0身1头 匪2身3头
+  class_table:
+  - id: 0
+    raw: CT-boby
+    role: unknown
+  - id: 1
+    raw: CT-head
+    role: unknown
+  - id: 2
+    raw: T-boby
+    role: unknown
+  - id: 3
+    raw: T-head
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: CT-boby
+    1: CT-head
+    2: T-boby
+    3: T-head
+  nc_output: 4
+  sha256: 7f75ce2e22146d732d3d39c5b8d91431e1d48395bb5faf81039320179597f7e0
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/cs2/7f75ce2e2214_14w 320 v11 敌我 警0身1头 匪2身3头.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 8
+  - 2100
+  layout: yolo
+  head: v8
+  size_mb: 9.98
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.81
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.81
+    healthcheck_p95_ms: 4.866
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      - 3
+      verified_in_game: false
+    - label: 敌我区分声明
+      source: filename_claim_only
+      verified_in_game: false
+    - label: CT/T阵营区分声明
+      source: filename_claim_only
+      verified_in_game: false
+- id: cs2:e579dd814f33
+  rank: 99
+  game_id: cs2
+  name: GO_HH_20260430_v11s_256
+  class_table:
+  - id: 0
+    raw: 警头
+    role: unknown
+  - id: 1
+    raw: 警头身
+    role: unknown
+  - id: 2
+    raw: 匪头
+    role: unknown
+  - id: 3
+    raw: 匪头身
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: 警头
+    1: 警头身
+    2: 匪头
+    3: 匪头身
+  nc_output: 4
+  sha256: e579dd814f333ae679e76bf5e54704698571341bbd6b3ae90efa06926e71a32e
+  archived: false
+  candidate_rank: 7
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/cs2/e579dd814f33_GO_HH_20260430_v11s_256.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 256
+  - 256
+  output_shape:
+  - 1
+  - 8
+  - 1344
+  layout: yolo
+  head: v8
+  size_mb: 36.0
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.656
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.656
+    healthcheck_p95_ms: 2.801
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+- id: cs2:247437529677
+  rank: 99
+  game_id: cs2
+  name: GO_HH_20260430_v11s_320
+  class_table:
+  - id: 0
+    raw: 警头
+    role: unknown
+  - id: 1
+    raw: 警头身
+    role: unknown
+  - id: 2
+    raw: 匪头
+    role: unknown
+  - id: 3
+    raw: 匪头身
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: 警头
+    1: 警头身
+    2: 匪头
+    3: 匪头身
+  nc_output: 4
+  sha256: 247437529677c49d83cb1ae38e06858aaffa87390ad0a8288f9cfbeeba203738
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/cs2/247437529677_GO_HH_20260430_v11s_320.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 8
+  - 2100
+  layout: yolo
+  head: v8
+  size_mb: 36.02
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 9.721
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 9.721
+    healthcheck_p95_ms: 9.972
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+- id: cs2:ebabdd55432a
+  rank: 99
+  game_id: cs2
+  name: GO_HH_20260430_v11s_416
+  class_table:
+  - id: 0
+    raw: 警头
+    role: unknown
+  - id: 1
+    raw: 警头身
+    role: unknown
+  - id: 2
+    raw: 匪头
+    role: unknown
+  - id: 3
+    raw: 匪头身
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: 警头
+    1: 警头身
+    2: 匪头
+    3: 匪头身
+  nc_output: 4
+  sha256: ebabdd55432a3a5ba705a76d49bb1977a186069e2c8130132d5970fece715500
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/cs2/ebabdd55432a_GO_HH_20260430_v11s_416.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 8
+  - 3549
+  layout: yolo
+  head: v8
+  size_mb: 36.04
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 5.896
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 5.896
+    healthcheck_p95_ms: 6.336
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+- id: cs2:2dc7ce5b4657
+  rank: 99
+  game_id: cs2
+  name: GO_HH_20260430_v11s_640
+  class_table:
+  - id: 0
+    raw: 警头
+    role: unknown
+  - id: 1
+    raw: 警头身
+    role: unknown
+  - id: 2
+    raw: 匪头
+    role: unknown
+  - id: 3
+    raw: 匪头身
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: 警头
+    1: 警头身
+    2: 匪头
+    3: 匪头身
+  nc_output: 4
+  sha256: 2dc7ce5b4657f8077f4a0b1984a5a658d35c62209bf340a89e90c8094218e6a6
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/cs2/2dc7ce5b4657_GO_HH_20260430_v11s_640.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 8
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 36.14
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 21.118
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 21.118
+    healthcheck_p95_ms: 23.937
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+- id: cs2:bb925bd6d64f
+  rank: 99
+  game_id: cs2
+  name: V11 320 GO_YOLOV11s_敌我_320_6
+  class_table:
+  - id: 0
+    raw: '0'
+    role: unknown
+  - id: 1
+    raw: '1'
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: '0'
+    1: '1'
+  nc_output: 2
+  sha256: bb925bd6d64f142a85157233a4ec924d3aaeb315d155e209db32895bef318630
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/cs2/bb925bd6d64f_V11 320 GO_YOLOV11s_敌我_320_6.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 6
+  - 2100
+  layout: yolo
+  head: v8
+  size_mb: 36.03
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 7.879
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 7.879
+    healthcheck_p95_ms: 8.092
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 敌我区分声明
+      source: filename_claim_only
+      verified_in_game: false
+- id: cs2:7d54335036ba
+  rank: 99
+  game_id: cs2
+  name: CS2_256_v26s
+  class_table:
+  - id: 0
+    raw: 警头
+    role: unknown
+  - id: 1
+    raw: 警头身
+    role: unknown
+  - id: 2
+    raw: 匪头
+    role: unknown
+  - id: 3
+    raw: 匪头身
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: 警头
+    1: 警头身
+    2: 匪头
+    3: 匪头身
+  nc_output: 4
+  sha256: 7d54335036ba265fb831ffe2fe2315ca388d45d4e96a0b9d81fcef1b0608308f
+  archived: false
+  candidate_rank: 8
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/cs2/7d54335036ba_CS2_256_v26s.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 256
+  - 256
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 36.27
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 3.48
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 3.48
+    healthcheck_p95_ms: 3.84
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: cs2:5ca708917e7f
+  rank: 99
+  game_id: cs2
+  name: CS2_320_v26s
+  class_table:
+  - id: 0
+    raw: 警头
+    role: unknown
+  - id: 1
+    raw: 警头身
+    role: unknown
+  - id: 2
+    raw: 匪头
+    role: unknown
+  - id: 3
+    raw: 匪头身
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: 警头
+    1: 警头身
+    2: 匪头
+    3: 匪头身
+  nc_output: 4
+  sha256: 5ca708917e7f8a79fd2784aed44a71172092393f5b18bd23c6566792fd5a4592
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/cs2/5ca708917e7f_CS2_320_v26s.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 36.28
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 5.24
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 5.24
+    healthcheck_p95_ms: 5.409
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: cs2:c7b0d2cc8447
+  rank: 99
+  game_id: cs2
+  name: CS2_416_v26s
+  class_table:
+  - id: 0
+    raw: 警头
+    role: unknown
+  - id: 1
+    raw: 警头身
+    role: unknown
+  - id: 2
+    raw: 匪头
+    role: unknown
+  - id: 3
+    raw: 匪头身
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: 警头
+    1: 警头身
+    2: 匪头
+    3: 匪头身
+  nc_output: 4
+  sha256: c7b0d2cc84475407c918c93b7630d971553dfe753669770887adcbc57995b09a
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/cs2/c7b0d2cc8447_CS2_416_v26s.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 36.31
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 8.124
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 8.124
+    healthcheck_p95_ms: 8.45
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: cs2:8fa66c37eded
+  rank: 99
+  game_id: cs2
+  name: CS2_640_v26s
+  class_table:
+  - id: 0
+    raw: 警头
+    role: unknown
+  - id: 1
+    raw: 警头身
+    role: unknown
+  - id: 2
+    raw: 匪头
+    role: unknown
+  - id: 3
+    raw: 匪头身
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: 警头
+    1: 警头身
+    2: 匪头
+    3: 匪头身
+  nc_output: 4
+  sha256: 8fa66c37ededb99d869c4e1e5d8181f98e78db0812058e1d44ddaec66715d70b
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/cs2/8fa66c37eded_CS2_640_v26s.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 36.4
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 21.044
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 21.044
+    healthcheck_p95_ms: 23.137
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: cs2:430007ae433f
+  rank: 99
+  game_id: cs2
+  name: 14w 320 v5 敌我 警0身1头 匪2身3头
+  class_table:
+  - id: 0
+    raw: ct_body
+    role: unknown
+  - id: 1
+    raw: ct_head
+    role: unknown
+  - id: 2
+    raw: t_body
+    role: unknown
+  - id: 3
+    raw: t_head
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: ct_body
+    1: ct_head
+    2: t_body
+    3: t_head
+  nc_output: 4
+  sha256: 430007ae433f6bcfb13f33e8ccb071623d98056bc6009389f2f0dc61e652affb
+  archived: false
+  candidate_rank: 2
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/cs2/430007ae433f_14w 320 v5 敌我 警0身1头 匪2身3头.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 6300
+  - 9
+  layout: yolo
+  head: v5
+  size_mb: 6.83
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 1.48
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 1.48
+    healthcheck_p95_ms: 1.504
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 2
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 敌我区分声明
+      source: filename_claim_only
+      verified_in_game: false
+    - label: CT/T阵营区分声明
+      source: filename_claim_only
+      verified_in_game: false
+- id: cs2:9b83ff3f3c76
+  rank: 99
+  game_id: cs2
+  name: V5 320 cs2警0胸1头匪2胸3头
+  class_table: []
+  classes: []
+  exclude_classes: []
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta: {}
+  nc_output: 0
+  sha256: 9b83ff3f3c76045e76df06b573df31416ec7c50c93d6c508255ca2367622ae9d
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/cs2/9b83ff3f3c76_V5 320 cs2警0胸1头匪2胸3头.onnx
+  available: false
+  validation_status: needs_metadata
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 6300
+  - 9
+  layout: unverified
+  head: auto
+  size_mb: 6.85
+  warnings:
+  - 图可运行，但缺少类表或输入/解码器尚未适配
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 1.449
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 1.449
+    healthcheck_p95_ms: 1.7
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: CT/T阵营区分声明
+      source: filename_claim_only
+      verified_in_game: false
+- id: cs2:60c9ba1de134
+  rank: 99
+  game_id: cs2
+  name: 14w 320 v8 敌我 警0身1头 匪2身3头
+  class_table:
+  - id: 0
+    raw: ct_body
+    role: unknown
+  - id: 1
+    raw: ct_head
+    role: unknown
+  - id: 2
+    raw: t_body
+    role: unknown
+  - id: 3
+    raw: t_head
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: ct_body
+    1: ct_head
+    2: t_body
+    3: t_head
+  nc_output: 4
+  sha256: 60c9ba1de1348700f5f8f0112bab643af2caa596772729f4f2099f37eecefb90
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/cs2/60c9ba1de134_14w 320 v8 敌我 警0身1头 匪2身3头.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 8
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.65
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 8.464
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 8.464
+    healthcheck_p95_ms: 9.358
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 2
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 敌我区分声明
+      source: filename_claim_only
+      verified_in_game: false
+    - label: CT/T阵营区分声明
+      source: filename_claim_only
+      verified_in_game: false
+- id: cs2:97294378d24f
+  rank: 99
+  game_id: cs2
+  name: V8 128 cs2_128
+  class_table:
+  - id: 0
+    raw: CT
+    role: unknown
+  - id: 1
+    raw: T
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: CT
+    1: T
+  nc_output: 2
+  sha256: 97294378d24f4b467abdb5c90a75436cb8d2bb12e2a7c3a6d4ffa39991e9c6c4
+  archived: false
+  candidate_rank: 1
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/cs2/97294378d24f_V8 128 cs2_128.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 128
+  - 128
+  output_shape:
+  - 1
+  - 6
+  - 336
+  layout: yolo
+  head: v8
+  size_mb: 11.53
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 1.336
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 1.336
+    healthcheck_p95_ms: 1.469
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      verified_in_game: false
+- id: cs2:0228e97db53c
+  rank: 99
+  game_id: cs2
+  name: V8 256 cs2_256
+  class_table:
+  - id: 0
+    raw: CT
+    role: unknown
+  - id: 1
+    raw: T
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: CT
+    1: T
+  nc_output: 2
+  sha256: 0228e97db53c785abf5d6726f26040a2e49c639b4253ffc5f3e05c83663843d3
+  archived: false
+  candidate_rank: 5
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/cs2/0228e97db53c_V8 256 cs2_256.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 256
+  - 256
+  output_shape:
+  - 1
+  - 6
+  - 1344
+  layout: yolo
+  head: v8
+  size_mb: 11.55
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.294
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.294
+    healthcheck_p95_ms: 2.432
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      verified_in_game: false
+- id: cs2:50268e923fa5
+  rank: 99
+  game_id: cs2
+  name: V8 320 cs2_320
+  class_table:
+  - id: 0
+    raw: CT
+    role: unknown
+  - id: 1
+    raw: T
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: CT
+    1: T
+  nc_output: 2
+  sha256: 50268e923fa5b50f1aa3032653adb0f066a216adfd5f1cbe24012a5ac5e1c222
+  archived: false
+  candidate_rank: 3
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/cs2/50268e923fa5_V8 320 cs2_320.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 6
+  - 2100
+  layout: yolo
+  head: v8
+  size_mb: 11.56
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 1.788
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 1.788
+    healthcheck_p95_ms: 3.029
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      verified_in_game: false
+- id: cs2:d0e392d0ef9d
+  rank: 99
+  game_id: cs2
+  name: V8 640 cs2_640
+  class_table:
+  - id: 0
+    raw: CT
+    role: unknown
+  - id: 1
+    raw: T
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: CT
+    1: T
+  nc_output: 2
+  sha256: d0e392d0ef9daea1e27a4fe255b51717c011933cb529a6c3a822d99779dfaae4
+  archived: false
+  candidate_rank: 10
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/cs2/d0e392d0ef9d_V8 640 cs2_640.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 6
+  - 8400
+  layout: yolo
+  head: v8
+  size_mb: 11.68
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 4.076
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 4.076
+    healthcheck_p95_ms: 4.347
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      verified_in_game: false
+- id: cs2:6429726d9fe3
+  rank: 99
+  game_id: cs2
+  name: cs2 320 v8s
+  class_table:
+  - id: 0
+    raw: ctBODY
+    role: unknown
+  - id: 1
+    raw: ctHEED
+    role: unknown
+  - id: 2
+    raw: tBODY
+    role: unknown
+  - id: 3
+    raw: tHEED
+    role: unknown
+  - id: 4
+    raw: dw
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: ctBODY
+    1: ctHEED
+    2: tBODY
+    3: tHEED
+    4: dw
+  nc_output: 5
+  sha256: 6429726d9fe3c9f5e78bb7811a38d572eba18d63176b117e72ea66a53a935c47
+  archived: false
+  candidate_rank: 6
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/cs2/6429726d9fe3_cs2 320 v8s.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 9
+  - 2100
+  layout: yolo
+  head: v8
+  size_mb: 42.56
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.439
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.439
+    healthcheck_p95_ms: 2.582
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 2
+      verified_in_game: false
+- id: cs2:01eb66850cc5
+  rank: 99
+  game_id: cs2
+  name: 320 AIS_CSGO_yolov9n_dw
+  class_table:
+  - id: 0
+    raw: t_body
+    role: unknown
+  - id: 1
+    raw: t_head
+    role: unknown
+  - id: 2
+    raw: ct_body
+    role: unknown
+  - id: 3
+    raw: ct_head
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: t_body
+    1: t_head
+    2: ct_body
+    3: ct_head
+  nc_output: 4
+  sha256: 01eb66850cc527262957efedf25976f3b0c38a1e9b4c44d8ea42d8c9269435cb
+  archived: false
+  candidate_rank: 4
+  ranking_status: awaiting_labeled_dataset
+  file: models/games/cs2/01eb66850cc5_320 AIS_CSGO_yolov9n_dw.onnx
+  available: true
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 6300
+  - 9
+  layout: yolo
+  head: v5
+  size_mb: 26.92
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 2.086
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 2.086
+    healthcheck_p95_ms: 2.358
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 身体类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 2
+      verified_in_game: false
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 1
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+- id: cs2:a40f0878841c
+  rank: 99
+  game_id: cs2
+  name: CS2_256_v26m
+  class_table:
+  - id: 0
+    raw: 警头
+    role: unknown
+  - id: 1
+    raw: 警头身
+    role: unknown
+  - id: 2
+    raw: 匪头
+    role: unknown
+  - id: 3
+    raw: 匪头身
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: 警头
+    1: 警头身
+    2: 匪头
+    3: 匪头身
+  nc_output: 4
+  sha256: a40f0878841ca4a06b990b6ed9246e155b38ec75c5c799054f39b4292c2de529
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/cs2/a40f0878841c_CS2_256_v26m.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 256
+  - 256
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 77.81
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 5.341
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 5.341
+    healthcheck_p95_ms: 5.654
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: CT/T头身分类说明（警头/警身/匪头/匪身）
+      source: sidecar_claim_only
+      verified_in_game: false
+      evidence: CS2原包 v26m/类目.txt；仅说明文件，未做游戏验证
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: cs2:04905bf781de
+  rank: 99
+  game_id: cs2
+  name: CS2_320_v26m
+  class_table:
+  - id: 0
+    raw: 警头
+    role: unknown
+  - id: 1
+    raw: 警头身
+    role: unknown
+  - id: 2
+    raw: 匪头
+    role: unknown
+  - id: 3
+    raw: 匪头身
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: 警头
+    1: 警头身
+    2: 匪头
+    3: 匪头身
+  nc_output: 4
+  sha256: 04905bf781de3af38a0886f4a672b996d5f9ad55932026aa478c7994421e369a
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/cs2/04905bf781de_CS2_320_v26m.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 320
+  - 320
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 77.82
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 9.823
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 9.823
+    healthcheck_p95_ms: 11.213
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: CT/T头身分类说明（警头/警身/匪头/匪身）
+      source: sidecar_claim_only
+      verified_in_game: false
+      evidence: CS2原包 v26m/类目.txt；仅说明文件，未做游戏验证
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: cs2:7825aabc0988
+  rank: 99
+  game_id: cs2
+  name: CS2_416_v26m
+  class_table:
+  - id: 0
+    raw: 警头
+    role: unknown
+  - id: 1
+    raw: 警头身
+    role: unknown
+  - id: 2
+    raw: 匪头
+    role: unknown
+  - id: 3
+    raw: 匪头身
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: 警头
+    1: 警头身
+    2: 匪头
+    3: 匪头身
+  nc_output: 4
+  sha256: 7825aabc09886f1867bcf600017ec463e875f7af3856593c6d308ed50437d221
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/cs2/7825aabc0988_CS2_416_v26m.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 416
+  - 416
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 77.85
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 15.392
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 15.392
+    healthcheck_p95_ms: 17.782
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: CT/T头身分类说明（警头/警身/匪头/匪身）
+      source: sidecar_claim_only
+      verified_in_game: false
+      evidence: CS2原包 v26m/类目.txt；仅说明文件，未做游戏验证
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+- id: cs2:2d9f27d88e00
+  rank: 99
+  game_id: cs2
+  name: CS2_640_v26m
+  class_table:
+  - id: 0
+    raw: 警头
+    role: unknown
+  - id: 1
+    raw: 警头身
+    role: unknown
+  - id: 2
+    raw: 匪头
+    role: unknown
+  - id: 3
+    raw: 匪头身
+    role: unknown
+  classes: []
+  exclude_classes:
+  - 0
+  - 1
+  - 2
+  - 3
+  role_classes: {}
+  recommended_conf: 0.3
+  names_meta:
+    0: 警头
+    1: 警头身
+    2: 匪头
+    3: 匪头身
+  nc_output: 4
+  sha256: 2d9f27d88e000bfb1fb8d9fba305415a7d1f6f5fcfddae89557a10b30be2d2cb
+  archived: true
+  candidate_rank: null
+  ranking_status: awaiting_labeled_dataset
+  file: models/archive/cs2/2d9f27d88e00_CS2_640_v26m.onnx
+  available: false
+  validation_status: needs_mapping
+  input_hw:
+  - 640
+  - 640
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: auto
+  size_mb: 77.94
+  warnings:
+  - 输入输出形状可兼容，类别语义/输出顺序仍待确认
+  - 本轮无同游戏人工标注，precision/recall/综合强度不可计算
+  source: 用户本机模型包；仅导入并体检，未实战验证
+  bench:
+    best_ms: 30.884
+    best_option: default
+    protocol: onnx_synthetic_v1_2warmup_7timed_actual_shape_2threads
+    healthcheck_p50_ms: 30.884
+    healthcheck_p95_ms: 31.932
+    healthcheck_status: benchmarked
+  evaluation:
+    precision: null
+    recall: null
+    composite_score: null
+    status: awaiting_labeled_dataset
+    features:
+    - label: 头部类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: 阵营类别
+      source: onnx_class_metadata
+      class_ids:
+      - 0
+      - 1
+      - 2
+      - 3
+      verified_in_game: false
+    - label: CT/T头身分类说明（警头/警身/匪头/匪身）
+      source: sidecar_claim_only
+      verified_in_game: false
+      evidence: CS2原包 v26m/类目.txt；仅说明文件，未做游戏验证
+    - label: 端到端输出结构（字段顺序待确认）
+      source: onnx_output_shape
+      verified_in_game: false
+schema_version: 2
+historical_evaluations:
+  delta_force:
+    dataset: 37 张手工标注测试集 / 29 个框
+    conf: 0.3
+    metric: F0.5（偏向精度）
+    pool: 165 个去重模型（已排除手游）
+historical_delta_ranking_top:
 - rank: 1
   f05: 0.645
   recall: 41.4%
@@ -1813,3 +7971,8 @@ ranking_top:
   flash: true
   teammate: true
   name: SB0520v26m_416(1).onnx
+eval:
+  status: awaiting_labeled_dataset
+  scope: all_five_games_current_run
+  precision: null
+  recall: null

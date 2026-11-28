@@ -121,7 +121,7 @@ def evaluate(snaps, fov_px: float, shape=(1080, 1920)):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--glob", default="replay/game_20261128_18*_p*.mp4")
+    ap.add_argument("--glob", default="replay/delta_force/game_20261128_18*_p*.mp4")
     ap.add_argument("--per-file", type=int, default=180)
     ap.add_argument("--confs", nargs="*", type=float,
                     default=[0.20, 0.25, 0.30, 0.35, 0.45])

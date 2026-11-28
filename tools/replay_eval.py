@@ -30,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src import config as cfg_mod  # noqa: E402
 from src import detect as det_mod  # noqa: E402
 from src.capture import Normalizer  # noqa: E402
+from src.models import resolve_detect_cfg
 from src.sens import Sensitivity  # noqa: E402
 
 
@@ -40,10 +41,34 @@ def parse_roi(s: str | None):
     return x, y, w, h
 
 
+def match_labels(dets, gts, iou_hit=0.5):
+    """Class-aware one-to-one matching on explicitly annotated frames only."""
+    used = set()
+    hits = misses = 0
+    for gt in gts:
+        if not isinstance(gt, list) or len(gt) != 5:
+            raise ValueError("每个标注必须是 [x1,y1,x2,y2,cls]")
+        best, index = 0.0, -1
+        for i, det in enumerate(dets):
+            if i in used or det.cls != int(gt[4]):
+                continue
+            score = det_mod.iou(gt[:4], det.xyxy())
+            if score > best:
+                best, index = score, i
+        if best >= iou_hit:
+            hits += 1
+            used.add(index)
+        else:
+            misses += 1
+    return hits, misses, len(dets) - len(used)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/config.yaml")
     ap.add_argument("--video", default=None)
+    ap.add_argument("--game", default=None)
+    ap.add_argument("--model", default=None)
     ap.add_argument("--labels", default=None)
     ap.add_argument("--backend", default="onnx", choices=["onnx", "yolo", "mock"])
     ap.add_argument("--conf", type=float, default=None)
@@ -55,8 +80,13 @@ def main() -> int:
     args = ap.parse_args()
 
     cfg = cfg_mod.load(args.config)
+    if args.game:
+        cfg.set_path("game.id", args.game)
     dcfg = dict(cfg.get("detect") or {})
     dcfg["backend"] = args.backend
+    if args.model:
+        dcfg["model_id"] = args.model
+    dcfg, spec = resolve_detect_cfg(dcfg, cfg.get_path("game.id", "delta_force"))
     if args.conf is not None and "onnx" in dcfg:
         dcfg["onnx"] = dict(dcfg["onnx"])
         dcfg["onnx"]["conf"] = args.conf
@@ -65,9 +95,8 @@ def main() -> int:
     scene = None
     if not args.video and args.backend == "onnx" and not Path(
             (dcfg.get("onnx") or {}).get("path", "models/df_aim.onnx")).exists():
-        print("（没有模型文件，自动退回 mock 自检）")
-        args.backend = "mock"
-        dcfg["backend"] = "mock"
+        print("没有可用模型文件；请先导入，或显式指定 --backend mock")
+        return 2
     if args.backend == "mock" and not args.video:
         from src.capture import MockScene
         scene = MockScene({"spawn_near_center": True})
@@ -84,8 +113,14 @@ def main() -> int:
 
     labels = {}
     if args.labels:
+        if args.roi:
+            print("标注评估当前不支持 ROI 坐标变换，请去掉 --roi 后评估")
+            return 2
         labels = {int(k): v for k, v in json.loads(
             Path(args.labels).read_text(encoding="utf-8")).items()}
+        if any(not isinstance(rows, list) or any(not isinstance(row, list) or len(row) != 5 for row in rows) for rows in labels.values()):
+            print("标注格式错误：请完成 template 中的 null；每帧是 [x1,y1,x2,y2,cls] 列表，空列表代表确认无目标")
+            return 2
 
     src = args.video
     cap = None
@@ -126,22 +161,13 @@ def main() -> int:
 
         if labels and (n_frames - 1) in labels:
             gts = labels[n_frames - 1]
-            used = set()
-            for g in gts:
-                gx1, gy1, gx2, gy2 = g[:4]
-                best, bi = 0.0, -1
-                for i, d in enumerate(dets):
-                    if i in used:
-                        continue
-                    v = det_mod.iou((gx1, gy1, gx2, gy2), d.xyxy())
-                    if v > best:
-                        best, bi = v, i
-                if best >= args.iou_hit:
-                    hits += 1
-                    used.add(bi)
-                else:
-                    misses += 1
-            false_pos += len(dets) - len(used)
+            allowed = set(classes or [])
+            excluded = set(exclude or [])
+            gts = [gt for gt in gts if int(gt[4]) not in excluded and (not allowed or int(gt[4]) in allowed)]
+            h, m, f = match_labels(dets, gts, args.iou_hit)
+            hits += h
+            misses += m
+            false_pos += f
 
         if args.save:
             vis = frame.copy()
@@ -165,6 +191,9 @@ def main() -> int:
     if writer is not None:
         writer.release()
 
+    if not n_frames:
+        print("未读取到可评估帧，不生成精度或延迟统计")
+        return 2
     dur = time.perf_counter() - t0
     print(f"frames           {n_frames}  ({n_frames / max(dur, 1e-6):.1f} fps 处理速度)")
     print(f"infer ms (mean)  {np.mean(infer_ms):.2f}  p90 {np.percentile(infer_ms, 90):.2f}")

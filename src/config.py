@@ -8,6 +8,8 @@ from typing import Any
 import yaml
 
 DEFAULTS: dict[str, Any] = {
+    "game": {"id": "delta_force"},
+    "safety": {"stale_frame_timeout_ms": 250},
     "capture": {
         "backend": "mock", "queue_size": 1, "roi": None,
         "normalize": {"enable": True, "gamma": 1.0, "clahe": 0.0},
@@ -120,8 +122,8 @@ class Config(dict):
     def save(self, path: str | Path | None = None) -> Path:
         target = Path(path) if path else (self.path or Path("configs/config.yaml"))
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(yaml.safe_dump(dict(self), allow_unicode=True,
-                                         sort_keys=False), encoding="utf-8")
+        from .model_catalog import atomic_yaml
+        atomic_yaml(target, dict(self))
         return target
 
 

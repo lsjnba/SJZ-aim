@@ -1,3 +1,11 @@
+# 断流保护逻辑已通过合成测试；250ms 阈值未做真实采集卡标定。
+safety:
+  stale_frame_timeout_ms: 250
+
+# 游戏分类已通过目录/UI 回归；新游戏的识别精度与灵敏度均未验证。
+game:
+  id: delta_force          # delta_force | apex | overwatch | arena_breakout | cs2
+
 # ============================================================
 # 实测结论（2026-11-28，MacBook Pro M1 Pro + GC553 + 8.2 分钟实战素材）
 # ------------------------------------------------------------
@@ -42,7 +50,7 @@ capture:
     fps: 120               # 【已实测】1080p60 有 24.8% 迟到帧（p90 54ms），120 模式 p90 8.7ms / 0 迟到
     fourcc: YUY2
   replay:
-    path: samples/demo.mp4
+    path: replay/delta_force/game_20261128_132351.mp4
     loop: true
     speed: 1.0
   dxcam:
@@ -69,7 +77,7 @@ detect:
   classes: [0, 3, 4, 5]    # 敌人 / 人机 / 倒地 / 假人
   exclude_classes: [1, 2, 6]   # 头 / 友军 / 靶场头
   onnx:
-    path: models/榜单/01_第1名_SJZ大狗v11m大型高精模型640.onnx
+    path: models/games/delta_force/01_第1名_SJZ大狗v11m大型高精模型640.onnx
     providers: [CoreMLExecutionProvider, CPUExecutionProvider]
     input_size: 640        # 选中注册表模型时会按模型实际输入覆盖（416/640）
     layout: auto           # auto | e2e([1,300,6]) | yolo([1,4+nc,8400])

@@ -57,17 +57,23 @@ class ShmWriter:
         off = HDR_SIZE + self.idx * self.stride * self.h
         n = self.stride * self.h
         self._np[off:off + n] = img.reshape(-1)
-        self.idx ^= 1
         self.mm[0:HDR.size] = HDR.pack(MAGIC, self.seq + 1, ts_ns,
                                           w, h, self.stride, 0, self.idx)
+        self.idx ^= 1
         self.seq += 1
 
     def close(self) -> None:
-        try:
-            self.mm.close()
-            os.close(self.fd)
-        except Exception:
-            pass
+        view = getattr(self, "_np", None)
+        if view is not None:
+            del self._np
+            del view
+        mm = getattr(self, "mm", None)
+        if mm is not None and not mm.closed:
+            mm.close()
+        fd = getattr(self, "fd", None)
+        if fd is not None:
+            os.close(fd)
+            self.fd = None
 
 
 class ShmReader:

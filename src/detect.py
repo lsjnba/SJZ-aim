@@ -170,8 +170,8 @@ class OnnxDetector(DetectorBase):
         if not self.path.exists():
             raise FileNotFoundError(
                 f"模型不存在: {self.path}\n"
-                f"榜单权重不进仓库，先建软链：\n"
-                f"  ln -s \"$PWD/../三角洲模型榜单/models\" models/榜单\n"
+                f"权重不进仓库。将本游戏 ONNX 放进 models/games/<游戏ID>/，\n"
+                f"或使用界面的『导入 ONNX 模型』完成导入和类别确认。\n"
                 f"或在界面把「检测方式」切成「模拟检测」先跑通流程")
 
         so = ort.SessionOptions()

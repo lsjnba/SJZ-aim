@@ -90,8 +90,19 @@ def apply_live(pipe, name: str) -> bool:
     pipe.humanizer.quota_lock = float(m["quota_lock_ms"]) / 1000.0
     pipe.humanizer.quota_cool = float(m["quota_cool_ms"]) / 1000.0
     pipe.detector.conf = float(m["conf"])
-    pipe.classes = list(m["classes"])
-    pipe.exclude = list(m["exclude"])
+    # Class IDs belong to the selected model, never to a weapon preset.
+    # Rifle targets enemy bodies; sniper may also include bots/downed if the model confirms them.
+    roles = ("enemy",) if name == "rifle" else ("enemy", "bot", "downed")
+    model = getattr(pipe, "model", None)
+    if model is not None:
+        selected = {c for role in roles for c in model.role_classes.get(role, [])}
+        allowed = set(pipe.dcfg.get("classes") or [])
+        pipe.classes = sorted(selected & allowed)
+        all_ids = {row.id for row in model.table_rows()}
+        pipe.exclude = sorted(all_ids - set(pipe.classes))
+    else:
+        pipe.classes = list(pipe.dcfg.get("classes") or [])
+        pipe.exclude = list(pipe.dcfg.get("exclude_classes") or [])
     pipe.humanizer.profile = str(m["profile"])   # 仅用于界面显示当前档位
     pipe.mode_cfg = m
     pipe.mode = name
@@ -113,6 +124,6 @@ def describe(name: str) -> str:
 
 
 def summary() -> str:
-    return ("两套模式共用一个模型（第 1 名），只切参数，切换不卡顿。\n"
+    return ("两套模式共用当前游戏已选模型，只切行为参数；类别按模型语义解析。\n"
             + "\n".join(f"· {m['label']}：范围 {m['fov_px']} 像素，"
                         f"修正上限由档位决定" for m in MODES.values()))

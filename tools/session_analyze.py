@@ -1,6 +1,6 @@
 """对局录像分析：找交战片段 -> 同批帧比模型 -> 裁剪 vs 全屏对照。
 
-    .venv/bin/python tools/session_analyze.py --glob "replay/game_20261128_18*_p*.mp4"
+    .venv/bin/python tools/session_analyze.py --glob "replay/delta_force/game_20261128_18*_p*.mp4"
 
 三步：
   1. 扫片（快速模型，每 15 帧一次）找出"画面里有目标"的片段
@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src import config as cfg_mod  # noqa: E402
 from src.detect import build as build_det, filter_dets  # noqa: E402
-from src.models import resolve_detect_cfg  # noqa: E402
+from src.models import resolve_detect_cfg, load as load_registry  # noqa: E402
 from src.tracker import IouTracker  # noqa: E402
 
 
@@ -37,7 +37,11 @@ def make_det(cfg, model_id: str):
 
 def scan(files, cfg, stride=15, conf=0.25):
     """返回每个文件里"有目标"的帧号列表（稀疏）。"""
-    det, spec = make_det(cfg, "11")     # 快速模型扫片
+    candidates = load_registry(cfg.get_path("detect.registry", "models/registry.yaml")).available("delta_force")
+    if not candidates:
+        raise ValueError("三角洲没有已确认类别的可用模型")
+    fast = min(candidates, key=lambda m: m.latency_ms or float("inf"))
+    det, spec = make_det(cfg, fast.id)     # 最快的保留模型扫片，不强行加载已归档模型
     det.conf = conf
     out = {}
     for f in files:
@@ -181,7 +185,7 @@ def roi_test(frames, cfg, model_ids, crop=640):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--glob", default="replay/game_*_p*.mp4")
+    ap.add_argument("--glob", default="replay/delta_force/game_*.mp4")
     ap.add_argument("--max-frames", type=int, default=700)
     ap.add_argument("--out", default="models/session_report.json")
     args = ap.parse_args()
@@ -213,8 +217,12 @@ def main() -> int:
     frames = collect_frames(files, segs, stride=6, cap_total=args.max_frames)
     print(f"  抽到 {len(frames)} 帧用于对比")
 
+    if not frames:
+        print("未找到足够连续交战片段；不生成伪造的对比指标")
+        return 2
     print("\n[3/3] 模型对比")
-    rows = ab(frames, cfg, ["01", "02", "03", "11"])
+    selected = [m.id for m in load_registry(cfg.get_path("detect.registry", "models/registry.yaml")).available("delta_force")]
+    rows = ab(frames, cfg, selected[:4])
     print(f"\n{'模型':8s} {'名称':22s} {'评分':>6s} {'有框帧%':>7s} {'框/帧':>6s} "
           f"{'平均置信':>8s} {'抖动px':>7s} {'耗时ms':>7s}")
     for r in rows:
@@ -227,6 +235,7 @@ def main() -> int:
     for r in roi:
         print(f"  {r['模型'][:26]:28s} 全屏 {r['全屏']}  裁剪 {r['裁剪']}")
 
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(
         {"frames": len(frames), "ab": rows, "roi": roi}, ensure_ascii=False, indent=2),
         encoding="utf-8")
