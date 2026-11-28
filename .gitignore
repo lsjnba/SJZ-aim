@@ -1,0 +1,38 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# 运行产物
+logs/
+*.log
+
+# 录像（1.9GB，交接时单独拷，不进仓库）
+replay/*.mp4
+replay/*.avi
+replay/*.mov
+
+# 模型权重：榜单目录是软链到 ../../三角洲模型榜单/models，权重体积 1.4GB
+models/榜单
+models/*.onnx
+
+# 临时导出的配置
+configs/model_*.yaml
+
+# 调试截图（保留 docs/ui.png 作为界面预览）
+docs/probe_*.png
+docs/fp11_*.jpg
+docs/record_check.png
+docs/live_check.png
+docs/center_now.png
+docs/full_now.png
+docs/capture_frame*.png
+
+.DS_Store
+
+# 分析用截图（体积大，需要时用工具重新生成）
+docs/ab/
+docs/real_detect*.png
+docs/live_now.png
+docs/center_now.png
+docs/full_now.png

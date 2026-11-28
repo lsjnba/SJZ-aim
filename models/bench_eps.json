@@ -1,0 +1,626 @@
+{
+  "01_第1名_SJZ大狗v11m大型高精模型640.onnx": {
+    "file": "01_第1名_SJZ大狗v11m大型高精模型640.onnx",
+    "input": 640,
+    "eps": {
+      "default": {
+        "load_ms": 3882.3,
+        "first_run_ms": 47.2,
+        "median": 27.59,
+        "p90": 28.89,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "default"
+      },
+      "mlprogram": {
+        "load_ms": 668.5,
+        "first_run_ms": 116.7,
+        "median": 31.61,
+        "p90": 31.91,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram"
+      },
+      "mlprogram+static": {
+        "load_ms": 659.6,
+        "first_run_ms": 124.8,
+        "median": 31.95,
+        "p90": 32.44,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram+static"
+      },
+      "cpu_only": {
+        "load_ms": 34.9,
+        "first_run_ms": 468.6,
+        "median": 471.75,
+        "p90": 481.04,
+        "providers": [
+          "CPUExecutionProvider"
+        ],
+        "option": "cpu_only"
+      }
+    },
+    "best_option": "default",
+    "best_median": 27.59,
+    "fallback_to_cpu": false
+  },
+  "02_第2名_SB0520v26m_640(1).onnx": {
+    "file": "02_第2名_SB0520v26m_640(1).onnx",
+    "input": 640,
+    "eps": {
+      "default": {
+        "load_ms": 4022.2,
+        "first_run_ms": 54.9,
+        "median": 31.39,
+        "p90": 33.57,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "default"
+      },
+      "mlprogram": {
+        "load_ms": 780.8,
+        "first_run_ms": 137.2,
+        "median": 33.08,
+        "p90": 33.45,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram"
+      },
+      "mlprogram+static": {
+        "load_ms": 783.0,
+        "first_run_ms": 131.7,
+        "median": 32.64,
+        "p90": 33.32,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram+static"
+      },
+      "cpu_only": {
+        "load_ms": 40.4,
+        "first_run_ms": 488.8,
+        "median": 456.69,
+        "p90": 465.81,
+        "providers": [
+          "CPUExecutionProvider"
+        ],
+        "option": "cpu_only"
+      }
+    },
+    "best_option": "default",
+    "best_median": 31.39,
+    "fallback_to_cpu": false
+  },
+  "03_第3名_sjz_bb_260305_v11s_640.onnx": {
+    "file": "03_第3名_sjz_bb_260305_v11s_640.onnx",
+    "input": 640,
+    "eps": {
+      "default": {
+        "load_ms": 2258.8,
+        "first_run_ms": 30.8,
+        "median": 20.22,
+        "p90": 21.35,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "default"
+      },
+      "mlprogram": {
+        "load_ms": 498.8,
+        "first_run_ms": 102.1,
+        "median": 14.78,
+        "p90": 15.05,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram"
+      },
+      "mlprogram+static": {
+        "load_ms": 509.6,
+        "first_run_ms": 100.8,
+        "median": 14.7,
+        "p90": 14.96,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram+static"
+      },
+      "cpu_only": {
+        "load_ms": 20.9,
+        "first_run_ms": 163.9,
+        "median": 159.21,
+        "p90": 162.3,
+        "providers": [
+          "CPUExecutionProvider"
+        ],
+        "option": "cpu_only"
+      }
+    },
+    "best_option": "mlprogram+static",
+    "best_median": 14.7,
+    "fallback_to_cpu": false
+  },
+  "04_第4名_芭比狗v26s高精v26s高精640.onnx": {
+    "file": "04_第4名_芭比狗v26s高精v26s高精640.onnx",
+    "input": 640,
+    "eps": {
+      "default": {
+        "load_ms": 2630.1,
+        "first_run_ms": 47.3,
+        "median": 21.63,
+        "p90": 24.52,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "default"
+      },
+      "mlprogram": {
+        "load_ms": 620.7,
+        "first_run_ms": 113.3,
+        "median": 13.91,
+        "p90": 14.37,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram"
+      },
+      "mlprogram+static": {
+        "load_ms": 620.3,
+        "first_run_ms": 113.9,
+        "median": 13.67,
+        "p90": 14.07,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram+static"
+      },
+      "cpu_only": {
+        "load_ms": 24.9,
+        "first_run_ms": 158.1,
+        "median": 155.54,
+        "p90": 158.73,
+        "providers": [
+          "CPUExecutionProvider"
+        ],
+        "option": "cpu_only"
+      }
+    },
+    "best_option": "mlprogram+static",
+    "best_median": 13.67,
+    "fallback_to_cpu": false
+  },
+  "05_第5名_sjz大碗公益-v26s-nms-640.onnx": {
+    "file": "05_第5名_sjz大碗公益-v26s-nms-640.onnx",
+    "input": 640,
+    "eps": {
+      "default": {
+        "load_ms": 2777.2,
+        "first_run_ms": 35.8,
+        "median": 21.77,
+        "p90": 23.8,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "default"
+      },
+      "mlprogram": {
+        "load_ms": 560.5,
+        "first_run_ms": 119.6,
+        "median": 14.0,
+        "p90": 14.82,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram"
+      },
+      "mlprogram+static": {
+        "load_ms": 545.3,
+        "first_run_ms": 115.5,
+        "median": 14.24,
+        "p90": 14.61,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram+static"
+      },
+      "cpu_only": {
+        "load_ms": 25.8,
+        "first_run_ms": 165.7,
+        "median": 155.29,
+        "p90": 157.7,
+        "providers": [
+          "CPUExecutionProvider"
+        ],
+        "option": "cpu_only"
+      }
+    },
+    "best_option": "mlprogram",
+    "best_median": 14.0,
+    "fallback_to_cpu": false
+  },
+  "06_第6名_YE_v11m_GY_416x416.onnx": {
+    "file": "06_第6名_YE_v11m_GY_416x416.onnx",
+    "input": 640,
+    "eps": {
+      "default": {
+        "load_ms": 3790.0,
+        "first_run_ms": 28.4,
+        "median": 13.01,
+        "p90": 14.54,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "default"
+      },
+      "mlprogram": {
+        "load_ms": 693.2,
+        "first_run_ms": 124.4,
+        "median": 17.65,
+        "p90": 17.91,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram"
+      },
+      "mlprogram+static": {
+        "load_ms": 687.2,
+        "first_run_ms": 115.6,
+        "median": 17.86,
+        "p90": 18.04,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram+static"
+      },
+      "cpu_only": {
+        "load_ms": 35.6,
+        "first_run_ms": 204.2,
+        "median": 201.01,
+        "p90": 202.24,
+        "providers": [
+          "CPUExecutionProvider"
+        ],
+        "option": "cpu_only"
+      }
+    },
+    "best_option": "default",
+    "best_median": 13.01,
+    "fallback_to_cpu": false
+  },
+  "07_第7名_Dawan_0121_v11s_416.onnx": {
+    "file": "07_第7名_Dawan_0121_v11s_416.onnx",
+    "input": 640,
+    "eps": {
+      "default": {
+        "load_ms": 2099.3,
+        "first_run_ms": 17.8,
+        "median": 9.66,
+        "p90": 10.78,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "default"
+      },
+      "mlprogram": {
+        "load_ms": 517.3,
+        "first_run_ms": 363.1,
+        "median": 8.4,
+        "p90": 8.61,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram"
+      },
+      "mlprogram+static": {
+        "load_ms": 494.1,
+        "first_run_ms": 94.6,
+        "median": 8.31,
+        "p90": 8.36,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram+static"
+      },
+      "cpu_only": {
+        "load_ms": 23.4,
+        "first_run_ms": 72.9,
+        "median": 70.03,
+        "p90": 71.15,
+        "providers": [
+          "CPUExecutionProvider"
+        ],
+        "option": "cpu_only"
+      }
+    },
+    "best_option": "mlprogram+static",
+    "best_median": 8.31,
+    "fallback_to_cpu": false
+  },
+  "08_第8名_yev26m_0720-640.onnx": {
+    "file": "08_第8名_yev26m_0720-640.onnx",
+    "input": 640,
+    "eps": {
+      "default": {
+        "load_ms": 4034.2,
+        "first_run_ms": 56.0,
+        "median": 31.19,
+        "p90": 34.46,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "default"
+      },
+      "mlprogram": {
+        "load_ms": 741.0,
+        "first_run_ms": 139.0,
+        "median": 33.31,
+        "p90": 33.7,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram"
+      },
+      "mlprogram+static": {
+        "load_ms": 772.6,
+        "first_run_ms": 133.0,
+        "median": 33.4,
+        "p90": 33.62,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram+static"
+      },
+      "cpu_only": {
+        "load_ms": 36.2,
+        "first_run_ms": 466.6,
+        "median": 459.27,
+        "p90": 461.79,
+        "providers": [
+          "CPUExecutionProvider"
+        ],
+        "option": "cpu_only"
+      }
+    },
+    "best_option": "default",
+    "best_median": 31.19,
+    "fallback_to_cpu": false
+  },
+  "09_第9名_SF_v26m_501_640.onnx": {
+    "file": "09_第9名_SF_v26m_501_640.onnx",
+    "input": 640,
+    "eps": {
+      "default": {
+        "load_ms": 4073.7,
+        "first_run_ms": 56.1,
+        "median": 31.59,
+        "p90": 33.41,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "default"
+      },
+      "mlprogram": {
+        "load_ms": 760.4,
+        "first_run_ms": 216.0,
+        "median": 33.43,
+        "p90": 34.62,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram"
+      },
+      "mlprogram+static": {
+        "load_ms": 769.6,
+        "first_run_ms": 135.3,
+        "median": 33.41,
+        "p90": 33.79,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram+static"
+      },
+      "cpu_only": {
+        "load_ms": 39.0,
+        "first_run_ms": 463.9,
+        "median": 457.03,
+        "p90": 461.03,
+        "providers": [
+          "CPUExecutionProvider"
+        ],
+        "option": "cpu_only"
+      }
+    },
+    "best_option": "default",
+    "best_median": 31.59,
+    "fallback_to_cpu": false
+  },
+  "10_第10名_YE_v11m_GY_640x640.onnx": {
+    "file": "10_第10名_YE_v11m_GY_640x640.onnx",
+    "input": 640,
+    "eps": {
+      "default": {
+        "load_ms": 3894.6,
+        "first_run_ms": 48.7,
+        "median": 30.65,
+        "p90": 35.2,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "default"
+      },
+      "mlprogram": {
+        "load_ms": 663.8,
+        "first_run_ms": 126.3,
+        "median": 32.3,
+        "p90": 33.11,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram"
+      },
+      "mlprogram+static": {
+        "load_ms": 694.6,
+        "first_run_ms": 123.1,
+        "median": 31.83,
+        "p90": 32.31,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram+static"
+      },
+      "cpu_only": {
+        "load_ms": 33.4,
+        "first_run_ms": 465.5,
+        "median": 456.14,
+        "p90": 471.68,
+        "providers": [
+          "CPUExecutionProvider"
+        ],
+        "option": "cpu_only"
+      }
+    },
+    "best_option": "default",
+    "best_median": 30.65,
+    "fallback_to_cpu": false
+  },
+  "11_第11名_HJ0320V8_416.onnx": {
+    "file": "11_第11名_HJ0320V8_416.onnx",
+    "input": 640,
+    "eps": {
+      "default": {
+        "load_ms": 1767.4,
+        "first_run_ms": 16.7,
+        "median": 4.71,
+        "p90": 6.52,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "default"
+      },
+      "mlprogram": {
+        "load_ms": 450.7,
+        "first_run_ms": 130.2,
+        "median": 8.22,
+        "p90": 8.6,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram"
+      },
+      "mlprogram+static": {
+        "load_ms": 450.1,
+        "first_run_ms": 79.9,
+        "median": 8.16,
+        "p90": 8.35,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram+static"
+      },
+      "cpu_only": {
+        "load_ms": 18.9,
+        "first_run_ms": 89.7,
+        "median": 88.44,
+        "p90": 90.17,
+        "providers": [
+          "CPUExecutionProvider"
+        ],
+        "option": "cpu_only"
+      }
+    },
+    "best_option": "default",
+    "best_median": 4.71,
+    "fallback_to_cpu": false
+  },
+  "12_第12名_xc_V11m_416_fp16.onnx": {
+    "file": "12_第12名_xc_V11m_416_fp16.onnx",
+    "input": 640,
+    "eps": {
+      "default": {
+        "load_ms": 57.1,
+        "first_run_ms": 213.1,
+        "median": 206.51,
+        "p90": 212.94,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "default"
+      },
+      "mlprogram": {
+        "load_ms": 1960.5,
+        "first_run_ms": 16.4,
+        "median": 6.56,
+        "p90": 7.7,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram"
+      },
+      "mlprogram+static": {
+        "load_ms": 1937.7,
+        "first_run_ms": 14.4,
+        "median": 6.5,
+        "p90": 6.57,
+        "providers": [
+          "CoreMLExecutionProvider",
+          "CPUExecutionProvider"
+        ],
+        "option": "mlprogram+static"
+      },
+      "cpu_only": {
+        "load_ms": 55.2,
+        "first_run_ms": 210.2,
+        "median": 205.14,
+        "p90": 209.48,
+        "providers": [
+          "CPUExecutionProvider"
+        ],
+        "option": "cpu_only"
+      }
+    },
+    "best_option": "mlprogram+static",
+    "best_median": 6.5,
+    "fallback_to_cpu": false
+  }
+}

@@ -1,0 +1,69 @@
+# 给编码代理（Codex/Cursor 等）的说明
+
+这是一个**本地实验项目**：三角洲行动的视觉瞄准后端，双机架构（Windows 游戏机 + Mac 推理机）。
+接手时先读 `HANDOVER.md` 了解状态，再读这份约定。
+
+## 硬约束（改代码前必须知道）
+
+1. **不用 torch / ultralytics**。模型是 ONNX，只走 onnxruntime；Mac 上必须命中
+   `CoreMLExecutionProvider`（CPU 只有 68–471ms，等于不可用）。
+2. **不重新训练模型，不改模型输入尺寸**。榜单里的模型有 640 和 416 两种输入，
+   代码按 ONNX 实际 shape 走，不要写死 640。
+3. **类别表以 `models/registry.yaml` 为准**。12 个榜单模型的类别数和顺序各不相同，
+   而且官方附带的说明文件里有 5 个是错的（写了并不存在的"闪光/大灯"类）。
+4. **MAKCU 协议只用 `km.move(x,y)\r\n`**，设备回 `EXECUTED`。带插值的
+   `km.move(x,y,steps)` 是官方确认损坏的（斜向不动），不要用。
+5. **界面与叠加层全中文**。叠加层用 Pillow 渲染（`cv2.putText` 只支持 ASCII，中文会变问号）。
+6. YAML 的 `null` 是 `None` 不是字符串，`output.build()` 等处已有兜底。
+
+## 常用命令
+
+```bash
+bash setup_mac.sh                                   # 建 venv + 装依赖
+.venv/bin/python app_main.py --selftest 4 --capture mock --detect mock   # 无界面自检
+.venv/bin/python tools/smoke_test.py --seconds 8    # 闭环回归（开镜/预测/量化）
+.venv/bin/python tools/predict_eval.py --seconds 12 # 预测收益（开环）
+.venv/bin/python tools/makcu_selftest.py            # 虚拟串口验证 MAKCU 协议
+.venv/bin/python tools/e2e_makcu.py                 # 触发键→开火→串口 全链路
+.venv/bin/python tools/build_registry.py            # 重建模型注册表
+.venv/bin/python tools/session_analyze.py --glob "replay/game_*_p*.mp4"  # 录像 A/B
+QT_QPA_PLATFORM=offscreen .venv/bin/python tools/ui_snapshot.py          # 离屏截图
+```
+
+真机运行：双击 `启动全部.command`（终端里先起采集桥，再起界面）。
+采集桥需要**终端有相机权限**（macOS TCC 只发给 App bundle，从别的进程直接开采集卡会被静默拒绝）。
+
+## 关键实测结论（别重复试错）
+
+- 采集必须 **1080p120 YUY2**：1080p60 模式反而有 24.8% 迟到帧（p90 54ms）。
+- Windows 必须是**复制**显示模式；扩展模式下采集卡看到的是空桌面。
+- **裁剪 ROI 无效**：裁 640/960 后 FOV 内框数 0.13→0.01/帧，推理不变快（模型按 1920→640 训练）。
+- 模型默认**第 1 名**（类0 置信 0.84）。第 11 名多出来的框是小人机（置信 0.44、面积 0.9‰）。
+- `conf` 在 0.20–0.45 之间对选靶无差异；`fov_px=300` 已覆盖全部可框目标。
+
+详见 `docs/latency.md`、`models/session_report.json`、`models/sweep_report.json`。
+
+## 代码结构
+
+```
+src/capture.py   采集（mock/replay/uvc/dxcam/bridge→shm）
+src/bridge.py+shm.py  采集桥客户端与共享内存双缓冲
+src/detect.py    ONNX 检测（端到端 [1,300,6] 与 yolo [1,4+nc,N] 都解析）
+src/ads.py       开镜档位判定（腰射/开镜/2x/4x/6x）
+src/sens.py      counts_per_px 与逐倍镜灵敏度表
+src/tracker.py   IoU 跟踪（目标身份）
+src/predict.py   最小二乘速度 + 延迟补偿
+src/target.py    威胁打分/最短驻留/部位选择
+src/humanize.py  三档行为预设（保守/均衡/激进）+ 节流/抖动/残差
+src/output.py    null/serial/makcu/kmbox + 子像素累积
+src/keys.py      双模式按键（步枪 F / 狙击 G）
+src/weapons.py   两种模式的参数集（共用同一模型）
+src/pipeline.py  七层串联
+app_main.py      PySide6 界面（全中文）
+```
+
+## 修改约定
+
+- 每次改完至少跑：`--selftest` + `tools/smoke_test.py`；动了检测/模型再跑 `tools/session_analyze.py`。
+- 不要提交 `replay/*.mp4`、`.venv/`、`models/榜单`（已在 .gitignore）。
+- 新增参数要写进 `configs/config.yaml` 并注明是否实测过（界面参数面板有 ✔/○ 标记）。

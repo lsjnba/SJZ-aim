@@ -1,0 +1,255 @@
+# ============================================================
+# 实测结论（2026-11-28，MacBook Pro M1 Pro + GC553 + 8.2 分钟实战素材）
+# ------------------------------------------------------------
+# 采集：1080p120 YUY2 最优（p50 8.4ms / p90 8.7ms / 0 迟到帧）。
+#       1080p60 模式反而有 24.8% 迟到帧（p90 54ms），别用。
+#       需要显卡 HDMI→采集卡 与 显示器 设为「复制」，扩展模式采集卡看到的是空桌面。
+# 模型：第 1 名（全局默认）。实战 544 帧：类0 47 个 / 置信 0.84。
+#       第 2 名又慢又看不见（9.7%）；第 3 名为速度备胎（15.1ms）；
+#       第 11 名最快但多出来的框是小人机（类3、置信 0.44、面积 0.9‰），别拿来锁。
+# 裁剪：不做。实测裁 640/960 后 FOV 内框数从 0.13/帧 掉到 0.01/帧，
+#       而且推理耗时不变 —— 模型是在"1920→640"的画面上训练的，裁剪改变目标尺度。
+# 参数：conf 在 0.20–0.45 之间对选靶无差异（框置信中位 0.84），保持 0.30。
+#       fov 300 覆盖全部可框目标，340 无增益；260 更保守但锁定率减半。
+# ============================================================
+
+# 三角洲行动 · 视觉瞄准后端配置
+# 约定：所有像素量都以【采集画面】为坐标系（1080p 采集卡，不是游戏原生 2560x1440）
+# YAML 里的 null 解析成 None，不是字符串 "null"
+
+capture:
+  backend: bridge          # mock | replay | uvc | dxcam | bridge
+  # bridge = 先双击「启动采集桥.command」（终端拿相机权限），再启动本程序
+  # bridge：在 Terminal 里跑 tools/capture_server.py（那里有相机权限），app 连本地 socket 取帧。
+  # 直接从 DSH 派生的 python 里开采集卡会被 macOS 静默拒绝（TCC 只认 App bundle）。
+  bridge:
+    transport: shm          # shm(推荐，<1ms) | socket(JPEG，跨机器时用)
+    shm_path: /tmp/dfaim_frame.shm
+    socket: /tmp/dfaim_capture.sock
+    connect_timeout_s: 2.0
+  queue_size: 1            # 只保留最新帧，低延迟的关键
+  # 【已实测·保持 null】裁 640/960 后 FOV 内框数 0.13 → 0.01/帧，且推理不变快。
+  # 这些模型是在"1920 缩到 640"的画面上训练的，裁剪会把目标放大 3 倍 = 分布外输入。
+  roi: null                # [x, y, w, h]，只抓准星周围；null = 全画面
+  normalize:               # 采集卡 YUY2 -> RGB 的域偏移修正
+    enable: true
+    gamma: 1.0
+    clahe: 0.0             # 0 = 关闭。1080p 上 CLAHE 约 +8ms/帧，只在召回明显不足时再开
+  uvc:
+    index: 0
+    width: 1920
+    height: 1080
+    fps: 120               # 【已实测】1080p60 有 24.8% 迟到帧（p90 54ms），120 模式 p90 8.7ms / 0 迟到
+    fourcc: YUY2
+  replay:
+    path: samples/demo.mp4
+    loop: true
+    speed: 1.0
+  dxcam:
+    monitor: 0
+    region: null
+  mock:
+    width: 1920
+    height: 1080
+    fps: 120
+    targets: 3
+    decoys: 1              # 靶场假人类别，用来验证类别排除
+    occlusion: 0.0
+
+detect:
+  backend: onnx            # mock | onnx | yolo
+  # 从 models/registry.yaml 选模型（用 tools/build_registry.py 生成）
+  # 选了之后，路径 / 输入尺寸 / 输出布局 / classes / exclude_classes 全部按该模型自动覆盖
+  model_id: "01"           # "01".."12"；空字符串 = 用手写的 onnx.path
+  # 01 = 榜单第一，本机 29ms；实测在真实画面里框到的帧数是 03 的 6 倍、抖动最低（见 docs/ab）
+  # 要极限帧率换 11(5.9ms，但框抖动 4.3px)；折中 03(15.2ms)
+  registry: models/registry.yaml
+  respect_model_classes: true   # false 则保留下面手写的 classes
+  use_model_conf: true
+  classes: [0, 3, 4, 5]    # 敌人 / 人机 / 倒地 / 假人
+  exclude_classes: [1, 2, 6]   # 头 / 友军 / 靶场头
+  onnx:
+    path: models/榜单/01_第1名_SJZ大狗v11m大型高精模型640.onnx
+    providers: [CoreMLExecutionProvider, CPUExecutionProvider]
+    input_size: 640        # 选中注册表模型时会按模型实际输入覆盖（416/640）
+    layout: auto           # auto | e2e([1,300,6]) | yolo([1,4+nc,8400])
+    head: auto             # auto | v8(4+nc) | v5(5+nc，带 objectness)
+    nc: null               # 类别数，选中模型时自动填
+    e2e_order: xyxy_conf_cls
+    coreml_option: default # default | mlprogram | mlprogram+static
+    conf: 0.30             # 【已实测】0.20/0.25/0.30/0.35/0.45 选靶结果完全一致，保持 0.30
+                           # （框置信中位 0.84，阈值根本切不到东西）
+    iou: 0.45
+    letterbox: true
+    warmup: 5
+    num_threads: 2
+    intra_op_threads: 2
+  nms_merge_iou: 0.60      # e2e 输出可能同目标多框，做二次合并
+
+tracker:
+  iou_threshold: 0.30
+  max_age: 4               # 丢帧容忍（帧数，不是毫秒）
+  min_hits: 2              # 连续命中才纳入选靶，压掉单帧鬼影
+
+predict:
+  enable: true
+  velocity_method: lsq     # lsq(默认，无滞后) | kalman
+  lsq_window: 6
+  static_threshold_px_s: 40   # 低于这个速度当静止，不外推（防框抖）
+  process_noise:
+    pos: 12.0              # px/s^2 级的加速度噪声
+    vel: 900.0
+  measure_noise: 6.0       # px，检测框抖动
+  max_extrapolate_ms: 120  # 外推上限，超过就当目标丢了，别瞎推
+  bullet_speed_mps: 480    # 5.56 量级；狙击另配
+  zero_range_m: 100
+
+aim:
+  # 灵敏度：counts_per_px 由这里算，不要手填 0.55 那种魔数
+  sens:
+    dpi: 800               # 用 tools/calib_manual.py 标定后填
+    cm360_hip: 26.9        # 腰射 360cm（800dpi x 26.9cm -> cpp 1.10，与实测 0.98-1.25 吻合）
+    # 每个倍镜档：渲染水平 FOV + 游戏内 ADS 灵敏度倍率（相对腰射，<1 = 更慢）
+    zoom_profiles:
+      hip:    { fov: 90.0, mult: 1.00 }
+      ads:    { fov: 75.0, mult: 0.85 }
+      scope2: { fov: 55.0, mult: 0.60 }
+      scope4: { fov: 35.0, mult: 0.45 }
+      scope6: { fov: 25.0, mult: 0.35 }
+    fallback_counts_per_px: 1.10   # 档位缺失时的兜底，实测 0.98-1.25
+  # 【已实测】300 已覆盖全部可框目标（340 无增益）；260 更保守但要丢掉一半锁定率
+  fov_px: 300              # 采集像素半径
+  screen_edge_margin: 12   # 框贴采集画面边缘就丢，采集卡裁切会让坐标失真
+  deadzone_px: 2.5         # 准星附近不推，消抖
+  stickiness_px: 45        # 新目标要比当前近这么多才算数
+  # 【已实测】600ms 驻留后换靶 0.17 次/秒（原来 3.9 次/秒）
+  min_dwell_ms: 600        # 当前目标最短驻留，防止反应延迟被反复重置
+  switch_margin: 0.8       # 换靶需要的分数优势（0.35 太小，会一直换）
+  part:
+    mode: auto             # auto | head | chest | body
+    head_slice: 0.22       # 用 body 框顶部 22% 当头部（head 类被排除了，只能几何法）
+    chest_slice: 0.45
+    aim_y_ratio_body: 0.15 # 保底比例（沿用旧参数）
+    switch_penalty: 0.35   # 部位切换惩罚，避免头身来回跳
+  threat:                  # 选靶打分权重，替代"就近原则"
+    conf: 1.0
+    size: 0.8              # 框越高 = 越近 = 越危险
+    center: 0.6            # 越靠近准星越好
+    lateral: 0.4           # 横向速度越大越优先（正在拉枪线的敌人）
+    occlusion: 1.2
+    edge: 1.5
+    current_bonus: 0.5
+
+# 两种瞄准模式：按住 rifle_key 用步枪参数（小范围），按住 sniper_key 用狙击参数（大范围）
+# 两个模式共用同一个模型，切换不重载、不卡顿
+modes:
+  rifle_key: f
+  sniper_key: g
+
+humanize:
+  # 行为档位：conservative(保守) | balanced(均衡) | aggressive(激进)
+  # 【已实测】三档实际下发频率：保守 15-19 次/秒、均衡 18-25、激进 28-40
+  # 影响：平滑强度、死区迟滞、修正频率上限、抖动谱、拉枪限速 —— 越保守越不像机器，但手感越钝
+  profile: conservative
+  # 武器方案会覆盖下面这些（切换方案时自动写回）
+  max_speed_px_s: 1500     # 拉枪限速（像素/秒）：步枪 1500 / 狙击 700
+  reaction_mu: 0.24        # lognormal 的 mu（秒）
+  reaction_sigma: 0.22
+  reaction_floor: 0.11
+  reaction_ceiling: 0.42
+  tracking_reaction_scale: 0.45   # 已经在跟枪时换靶，反应更快
+  flick:
+    enable: true
+    min_duration: 0.10
+    max_duration: 0.30
+    overshoot: 1.06        # 过冲系数，末端回拉
+    settle_ms: 60
+  max_step_hip: 26         # px/帧（采集像素）
+  max_step_ads: 38
+  ease_hip: 0.30
+  ease_ads: 0.34
+  tremor:
+    enable: true
+    amp_px: 0.55
+    freqs: [3.1, 5.7, 8.3]
+  fatigue:
+    enable: true
+    half_life_min: 25      # 疲劳累积半衰期
+    max_penalty: 0.35      # 反应最多慢 35%，漏枪率最多加 35%
+  miss:
+    base: 0.04
+    fatigue_gain: 0.30
+  quota:                   # 开锁配额
+    enable: true
+    max_lock_ms: 1500
+    cooldown_ms: 220
+    per_minute: 60
+
+trigger:
+  enable: false
+  radius_px: 6
+  settle_frames: 2
+  err_tolerance_px: 9      # 跟枪误差大于这个就不开火
+  first_shot_ms: 40
+  burst: { shots: 3, interval_ms: 95, rest_ms: 260 }
+  cooldown_ms: 90
+  keys:
+    hold: f              # 触发键（按住才生效）
+    pause: f8            # 全局急停
+
+recoil:
+  enable: false
+  pattern:                 # 每发下压量（采集像素），按武器配
+    - [0.0, 1.6]
+    - [0.3, 2.1]
+    - [-0.4, 2.6]
+    - [0.5, 2.9]
+    - [-0.2, 3.2]
+  pattern_restart_ms: 300
+
+ads:
+  enable: true
+  # 手动锁定档位：null=自动（视觉判定）| hip | ads | scope2 | scope4
+  # 视觉分不清红点镜和腰射圆点，先自动跑；觉得切错就在这里锁死
+  force_zoom: null
+  roi: 40                  # 准星 ROI 边长（像素，采集坐标）
+  method: hybrid           # hybrid | crosshair | fov
+  hysteresis: 3            # 连续 N 帧一致才切换
+  zoom_hint:               # 视觉上分不出倍镜档位时，用 ADS 停留时间粗判
+    scope2_after_ms: 400
+    scope4_after_ms: 900
+
+output:
+  backend: null            # null | serial | makcu | kmbox
+  max_step_px_hip: 26
+  max_step_px_ads: 38
+  subpixel: true           # 关键：counts 是整数，残差必须累积
+  serial:
+    port: /dev/cu.wchusbserial*    # RP2040
+    baud: 115200
+  makcu:
+    port: /dev/cu.usbmodem*        # CH343
+    baud: 4000000
+    read_timeout_ms: 20
+    require_ack: true
+  kmbox:
+    host: 192.168.1.100
+    port: 9000
+
+hotkey:
+  backend: auto            # auto | pynput | quartz | none
+  require: [trigger, pause]
+
+hud:
+  show_fov: true
+  show_tracks: true
+  show_predict: true
+  show_latency: true
+
+latency:
+  game_frame_ms: 5.6       # 游戏 180fps 的一帧 = 5.6ms；60fps 就写 16.7
+
+log:
+  dir: logs
+  record_overlay: false
+  level: info

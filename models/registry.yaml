@@ -1,0 +1,1815 @@
+source: /Users/lsj/Documents/DSH/自瞄后端/三角洲模型榜单
+generated_by: tools/build_registry.py
+eval:
+  dataset: 37 张手工标注测试集 / 29 个框
+  conf: 0.3
+  metric: F0.5（偏向精度）
+  pool: 165 个去重模型（已排除手游）
+rules:
+- 类别表以 ONNX 元数据为准；说明文件有 5 个模型写错了（写了并不存在的闪光/大灯类）。
+- 只框人形身体，不要把「头」类加进 classes：头框和身框重叠，会重复计分、拉低有效精度。
+- 榜单分数是远景小目标测试集上的，绝对值偏低，横向比较才有意义。
+- 输入尺寸不统一（640/416），不能当固定 640 用。
+models:
+- id: '01'
+  rank: 1
+  name: SJZ大狗v11m大型高精模型640
+  file: models/榜单/01_第1名_SJZ大狗v11m大型高精模型640.onnx
+  available: true
+  size_mb: 80.3
+  input_hw:
+  - 640
+  - 640
+  input_size: 640
+  output_shape:
+  - 1
+  - 9
+  - 8400
+  layout: yolo
+  head: v8
+  nc_output: 5
+  names_meta:
+    '0': diren
+    '1': direntoubu
+    '2': duiyou
+    '3': xiaobing
+    '4': daodi
+  class_table:
+  - id: 0
+    raw: diren
+    role: enemy
+  - id: 1
+    raw: direntoubu
+    role: head
+  - id: 2
+    raw: duiyou
+    role: teammate
+  - id: 3
+    raw: xiaobing
+    role: bot
+  - id: 4
+    raw: daodi
+    role: downed
+  roles:
+    enemy: &id001
+    - 0
+    head: &id003
+    - 1
+    teammate: &id004
+    - 2
+    bot: &id002
+    - 3
+    downed: &id005
+    - 4
+  role_classes:
+    enemy: *id001
+    bot: *id002
+    head: *id003
+    teammate: *id004
+    downed: *id005
+  classes:
+  - 0
+  - 3
+  - 4
+  exclude_classes:
+  - 1
+  - 2
+  include_downed: true
+  scores:
+    f05: 0.645
+    recall: 41.4
+    precision: 75.0
+    miss: 17
+    false_pos: 4
+  note_features:
+    flash: true
+    teammate: true
+  real_features:
+    flash: false
+    teammate: true
+  recommended_conf: 0.25
+  source: sjz 顶级模型无加密\SJZ模型\五月
+  meta:
+    description: Ultralytics YOLO11m model trained on /root/shared-nvme/new/data.yaml
+    task: detect
+    version: 8.3.9
+    imgsz: '[640, 640]'
+    date: '2026-04-08T01:55:00.869969'
+  warnings:
+  - 说明文件写闪光/大灯=有，实际模型没有这些输出通道
+  - 说明文件写类别数 9，模型实际 5 类
+  note_file: 01_第1名_SJZ大狗v11m大型高精模型640.txt
+  说明: "模型说明 — 第 1 名\n================================================\n\n文件      01_第1名_SJZ大狗v11m大型高精模型640.onnx\n\
+    原始名    SJZ大狗v11m大型高精模型 640.onnx\n来源      sjz 顶级模型无加密\\SJZ模型\\五月\n大小      76.6\
+    \ MB\n类别数    9\n\n【成绩】37 张手工标注测试集 / 29 个框，置信度 0.30\n    F0.5     0.645\n    召回\
+    \     41.4%\n    精度     75.0%\n    漏检     17 个\n    误检     4 个\n\n【特性】\n    闪光/大灯类\
+    \   有  第 [7, 8] 类。敌人打闪光或开手电时，人形过曝但这两类仍能识别，可作为补框线索\n    队友类       有  第 [2] 类。可以彻底避免锁队友，不需要额外的标记检测\n\
+    \n【类别表】\n    0  身体\n    1  头\n    2  队友\n    3  ai\n    4  倒地\n    5  靶场头\n  \
+    \  6  靶场身体\n    7  闪光\n    8  大灯\n\n【推荐配置】\ndetect:\n  weights: models/01_第1名_SJZ大狗v11m大型高精模型640.onnx\n\
+    \  imgsz: 640\n  conf: 0.25\n  classes: [0, 3, 4]\ntarget:\n  exclude_classes:\
+    \ [1, 2, 5, 6, 7, 8]\n  class_priority: {0: 1.0, 3: 0.88, 4: 0.88}\n\n【怎么用】\n\
+    \  1. 把 models/ 里的文件放到 Mac 上的 df-aim/weights/\n  2. 改 config.yaml 的 detect.weights\
+    \ 指向它\n  3. 按上面的类别表设 classes 和 exclude_classes\n  4. output.backend 保持 null（不发鼠标事件），先看框准不准\n"
+  bench:
+    best_ms: 27.59
+    best_option: default
+    fallback_to_cpu: false
+    cpu_ms: 471.75
+    eps:
+      default: 27.59
+      mlprogram: 31.61
+      mlprogram+static: 31.95
+      cpu_only: 471.75
+- id: '02'
+  rank: 2
+  name: SB0520v26m_640(1)
+  file: models/榜单/02_第2名_SB0520v26m_640(1).onnx
+  available: true
+  size_mb: 81.7
+  input_hw:
+  - 640
+  - 640
+  input_size: 640
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: e2e
+  nc_output: null
+  names_meta:
+    '0': diren
+    '1': direntoubu
+    '2': duiyou
+    '3': xiaobing
+    '4': daodi
+    '5': bachan
+    '6': bachangtou
+  class_table:
+  - id: 0
+    raw: diren
+    role: enemy
+  - id: 1
+    raw: direntoubu
+    role: head
+  - id: 2
+    raw: duiyou
+    role: teammate
+  - id: 3
+    raw: xiaobing
+    role: bot
+  - id: 4
+    raw: daodi
+    role: downed
+  - id: 5
+    raw: bachan
+    role: range
+  - id: 6
+    raw: bachangtou
+    role: range_head
+  roles:
+    enemy: &id006
+    - 0
+    head: &id008
+    - 1
+    teammate: &id009
+    - 2
+    bot: &id007
+    - 3
+    downed: &id010
+    - 4
+    range:
+    - 5
+    range_head:
+    - 6
+  role_classes:
+    enemy: *id006
+    bot: *id007
+    head: *id008
+    teammate: *id009
+    downed: *id010
+  classes:
+  - 0
+  - 3
+  - 4
+  exclude_classes:
+  - 1
+  - 2
+  - 5
+  - 6
+  include_downed: true
+  scores:
+    f05: 0.584
+    recall: 31.0
+    precision: 75.0
+    miss: 20
+    false_pos: 3
+  note_features:
+    flash: true
+    teammate: true
+  real_features:
+    flash: false
+    teammate: true
+  recommended_conf: 0.25
+  source: sjz 顶级模型无加密\SJZ模型\帅飞
+  meta:
+    description: Ultralytics YOLO26m model trained on data.yaml
+    task: detect
+    version: 8.4.6
+    imgsz: '[640, 640]'
+    date: '2026-05-20T12:40:59.237710'
+    end2end: 'True'
+  warnings:
+  - 说明文件写闪光/大灯=有，实际模型没有这些输出通道
+  note_file: 02_第2名_SB0520v26m_640(1).txt
+  说明: "模型说明 — 第 2 名\n================================================\n\n文件      02_第2名_SB0520v26m_640(1).onnx\n\
+    原始名    SB0520v26m_640(1).onnx\n来源      sjz 顶级模型无加密\\SJZ模型\\帅飞\n大小      78.0 MB\n\
+    类别数    9\n\n【成绩】37 张手工标注测试集 / 29 个框，置信度 0.30\n    F0.5     0.584\n    召回     31.0%\n\
+    \    精度     75.0%\n    漏检     20 个\n    误检     3 个\n\n【特性】\n    闪光/大灯类   有  第\
+    \ [7, 8] 类。敌人打闪光或开手电时，人形过曝但这两类仍能识别，可作为补框线索\n    队友类       有  第 [2] 类。可以彻底避免锁队友，不需要额外的标记检测\n\
+    \n【类别表】\n    0  banshen\n    1  tou\n    2  duiyou\n    3  ai\n    4  daodi\n\
+    \    5  bachangtou\n    6  bachangshen\n    7  shanguang\n    8  deng\n\n【推荐配置】\n\
+    detect:\n  weights: models/02_第2名_SB0520v26m_640(1).onnx\n  imgsz: 640\n  conf:\
+    \ 0.25\n  classes: [0, 3, 4]\ntarget:\n  exclude_classes: [1, 2, 5, 6, 7, 8]\n\
+    \  class_priority: {0: 1.0, 3: 0.88, 4: 0.88}\n\n【怎么用】\n  1. 把 models/ 里的文件放到\
+    \ Mac 上的 df-aim/weights/\n  2. 改 config.yaml 的 detect.weights 指向它\n  3. 按上面的类别表设\
+    \ classes 和 exclude_classes\n  4. output.backend 保持 null（不发鼠标事件），先看框准不准\n"
+  bench:
+    best_ms: 31.39
+    best_option: default
+    fallback_to_cpu: false
+    cpu_ms: 456.69
+    eps:
+      default: 31.39
+      mlprogram: 33.08
+      mlprogram+static: 32.64
+      cpu_only: 456.69
+- id: '03'
+  rank: 3
+  name: sjz_bb_260305_v11s_640
+  file: models/榜单/03_第3名_sjz_bb_260305_v11s_640.onnx
+  available: true
+  size_mb: 37.9
+  input_hw:
+  - 640
+  - 640
+  input_size: 640
+  output_shape:
+  - 1
+  - 11
+  - 8400
+  layout: yolo
+  head: v8
+  nc_output: 7
+  names_meta:
+    '0': diren
+    '1': direntoubu
+    '2': duiyou
+    '3': xiaobing
+    '4': daodi
+    '5': bachan
+    '6': bachangtou
+  class_table:
+  - id: 0
+    raw: diren
+    role: enemy
+  - id: 1
+    raw: direntoubu
+    role: head
+  - id: 2
+    raw: duiyou
+    role: teammate
+  - id: 3
+    raw: xiaobing
+    role: bot
+  - id: 4
+    raw: daodi
+    role: downed
+  - id: 5
+    raw: bachan
+    role: range
+  - id: 6
+    raw: bachangtou
+    role: range_head
+  roles:
+    enemy: &id011
+    - 0
+    head: &id013
+    - 1
+    teammate: &id014
+    - 2
+    bot: &id012
+    - 3
+    downed: &id015
+    - 4
+    range:
+    - 5
+    range_head:
+    - 6
+  role_classes:
+    enemy: *id011
+    bot: *id012
+    head: *id013
+    teammate: *id014
+    downed: *id015
+  classes:
+  - 0
+  - 3
+  - 4
+  exclude_classes:
+  - 1
+  - 2
+  - 5
+  - 6
+  include_downed: true
+  scores:
+    f05: 0.584
+    recall: 31.0
+    precision: 75.0
+    miss: 20
+    false_pos: 3
+  note_features:
+    flash: false
+    teammate: true
+  real_features:
+    flash: false
+    teammate: true
+  recommended_conf: 0.25
+  source: sjz 顶级模型无加密\SJZ模型\芭比狗
+  meta:
+    description: Ultralytics YOLO11s model trained on D:/0105\train\dataset.yaml
+    task: detect
+    version: 8.4.7
+    imgsz: '[416, 416]'
+    date: '2026-03-05T19:39:37.698136'
+  warnings:
+  - 说明文件写类别数 6，模型实际 7 类
+  note_file: 03_第3名_sjz_bb_260305_v11s_640.txt
+  说明: "模型说明 — 第 3 名\n================================================\n\n文件      03_第3名_sjz_bb_260305_v11s_640.onnx\n\
+    原始名    sjz_bb_260305_v11s_640.onnx\n来源      sjz 顶级模型无加密\\SJZ模型\\芭比狗\n大小      36.2\
+    \ MB\n类别数    6\n\n【成绩】37 张手工标注测试集 / 29 个框，置信度 0.30\n    F0.5     0.584\n    召回\
+    \     31.0%\n    精度     75.0%\n    漏检     20 个\n    误检     3 个\n\n【特性】\n    闪光/大灯类\
+    \   无\n    队友类       有  第 [2] 类。可以彻底避免锁队友，不需要额外的标记检测\n\n【类别表】\n    0  身体\n   \
+    \ 1  头\n    2  队友\n    3  人机\n    4  道具\n    5  倒地\n\n【推荐配置】\ndetect:\n  weights:\
+    \ models/03_第3名_sjz_bb_260305_v11s_640.onnx\n  imgsz: 640\n  conf: 0.25\n  classes:\
+    \ [0, 3, 5]\ntarget:\n  exclude_classes: [1, 2, 4]\n  class_priority: {0: 1.0,\
+    \ 3: 0.88, 5: 0.88}\n\n【怎么用】\n  1. 把 models/ 里的文件放到 Mac 上的 df-aim/weights/\n \
+    \ 2. 改 config.yaml 的 detect.weights 指向它\n  3. 按上面的类别表设 classes 和 exclude_classes\n\
+    \  4. output.backend 保持 null（不发鼠标事件），先看框准不准\n"
+  bench:
+    best_ms: 14.7
+    best_option: mlprogram+static
+    fallback_to_cpu: false
+    cpu_ms: 159.21
+    eps:
+      default: 20.22
+      mlprogram: 14.78
+      mlprogram+static: 14.7
+      cpu_only: 159.21
+- id: '04'
+  rank: 4
+  name: 芭比狗v26s高精v26s高精640
+  file: models/榜单/04_第4名_芭比狗v26s高精v26s高精640.onnx
+  available: true
+  size_mb: 38.2
+  input_hw:
+  - 640
+  - 640
+  input_size: 640
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: e2e
+  nc_output: null
+  names_meta:
+    '0': diren
+    '1': direntoubu
+    '2': duiyou
+    '3': xiaobing
+    '4': daodi
+    '5': bachan
+    '6': bachangtou
+  class_table:
+  - id: 0
+    raw: diren
+    role: enemy
+  - id: 1
+    raw: direntoubu
+    role: head
+  - id: 2
+    raw: duiyou
+    role: teammate
+  - id: 3
+    raw: xiaobing
+    role: bot
+  - id: 4
+    raw: daodi
+    role: downed
+  - id: 5
+    raw: bachan
+    role: range
+  - id: 6
+    raw: bachangtou
+    role: range_head
+  roles:
+    enemy: &id016
+    - 0
+    head: &id018
+    - 1
+    teammate: &id019
+    - 2
+    bot: &id017
+    - 3
+    downed: &id020
+    - 4
+    range:
+    - 5
+    range_head:
+    - 6
+  role_classes:
+    enemy: *id016
+    bot: *id017
+    head: *id018
+    teammate: *id019
+    downed: *id020
+  classes:
+  - 0
+  - 3
+  - 4
+  exclude_classes:
+  - 1
+  - 2
+  - 5
+  - 6
+  include_downed: true
+  scores:
+    f05: 0.548
+    recall: 27.6
+    precision: 72.7
+    miss: 21
+    false_pos: 3
+  note_features:
+    flash: false
+    teammate: true
+  real_features:
+    flash: false
+    teammate: true
+  recommended_conf: 0.25
+  source: sjz 顶级模型无加密\SJZ模型\芭比狗
+  meta:
+    description: Ultralytics YOLO26s model trained on /root/ultralytics-yolo11-main/dataset/data.yaml
+    task: detect
+    version: 8.4.33
+    imgsz: '[640, 640]'
+    date: '2026-04-07T17:14:34.694400'
+    end2end: 'True'
+  warnings: []
+  note_file: 04_第4名_芭比狗v26s高精v26s高精640.txt
+  说明: "模型说明 — 第 4 名\n================================================\n\n文件      04_第4名_芭比狗v26s高精v26s高精640.onnx\n\
+    原始名    芭比狗v26s高精v26s高精640.onnx\n来源      sjz 顶级模型无加密\\SJZ模型\\芭比狗\n大小      36.4\
+    \ MB\n类别数    6\n\n【成绩】37 张手工标注测试集 / 29 个框，置信度 0.30\n    F0.5     0.548\n    召回\
+    \     27.6%\n    精度     72.7%\n    漏检     21 个\n    误检     3 个\n\n【特性】\n    闪光/大灯类\
+    \   无\n    队友类       有  第 [2] 类。可以彻底避免锁队友，不需要额外的标记检测\n\n【类别表】\n    0  身体\n   \
+    \ 1  头\n    2  队友\n    3  人机\n    4  道具\n    5  倒地\n\n【推荐配置】\ndetect:\n  weights:\
+    \ models/04_第4名_芭比狗v26s高精v26s高精640.onnx\n  imgsz: 640\n  conf: 0.25\n  classes:\
+    \ [0, 3, 5]\ntarget:\n  exclude_classes: [1, 2, 4]\n  class_priority: {0: 1.0,\
+    \ 3: 0.88, 5: 0.88}\n\n【怎么用】\n  1. 把 models/ 里的文件放到 Mac 上的 df-aim/weights/\n \
+    \ 2. 改 config.yaml 的 detect.weights 指向它\n  3. 按上面的类别表设 classes 和 exclude_classes\n\
+    \  4. output.backend 保持 null（不发鼠标事件），先看框准不准\n"
+  bench:
+    best_ms: 13.67
+    best_option: mlprogram+static
+    fallback_to_cpu: false
+    cpu_ms: 155.54
+    eps:
+      default: 21.63
+      mlprogram: 13.91
+      mlprogram+static: 13.67
+      cpu_only: 155.54
+- id: '05'
+  rank: 5
+  name: sjz大碗公益-v26s-nms-640
+  file: models/榜单/05_第5名_sjz大碗公益-v26s-nms-640.onnx
+  available: true
+  size_mb: 38.2
+  input_hw:
+  - 640
+  - 640
+  input_size: 640
+  output_shape:
+  - 1
+  - 11
+  - 8400
+  layout: yolo
+  head: v8
+  nc_output: 7
+  names_meta:
+    '0': diren
+    '1': direntoubu
+    '2': duiyou
+    '3': xiaobing
+    '4': daodi
+    '5': bachan
+    '6': bachangtou
+  class_table:
+  - id: 0
+    raw: diren
+    role: enemy
+  - id: 1
+    raw: direntoubu
+    role: head
+  - id: 2
+    raw: duiyou
+    role: teammate
+  - id: 3
+    raw: xiaobing
+    role: bot
+  - id: 4
+    raw: daodi
+    role: downed
+  - id: 5
+    raw: bachan
+    role: range
+  - id: 6
+    raw: bachangtou
+    role: range_head
+  roles:
+    enemy: &id021
+    - 0
+    head: &id023
+    - 1
+    teammate: &id024
+    - 2
+    bot: &id022
+    - 3
+    downed: &id025
+    - 4
+    range:
+    - 5
+    range_head:
+    - 6
+  role_classes:
+    enemy: *id021
+    bot: *id022
+    head: *id023
+    teammate: *id024
+    downed: *id025
+  classes:
+  - 0
+  - 3
+  - 4
+  exclude_classes:
+  - 1
+  - 2
+  - 5
+  - 6
+  include_downed: true
+  scores:
+    f05: 0.548
+    recall: 27.6
+    precision: 72.7
+    miss: 21
+    false_pos: 3
+  note_features:
+    flash: true
+    teammate: true
+  real_features:
+    flash: false
+    teammate: true
+  recommended_conf: 0.25
+  source: sjz 顶级模型无加密\SJZ模型\五月
+  meta:
+    description: Ultralytics YOLO26s model trained on E:/0105\train\dataset.yaml
+    task: detect
+    version: 8.4.19
+    imgsz: '[640, 640]'
+    date: '2026-03-07T22:47:50.532900'
+    end2end: 'False'
+  warnings:
+  - 说明文件写闪光/大灯=有，实际模型没有这些输出通道
+  - 说明文件写类别数 9，模型实际 7 类
+  note_file: 05_第5名_sjz大碗公益-v26s-nms-640.txt
+  说明: "模型说明 — 第 5 名\n================================================\n\n文件      05_第5名_sjz大碗公益-v26s-nms-640.onnx\n\
+    原始名    sjz大碗公益-v26s-nms-640.onnx\n来源      sjz 顶级模型无加密\\SJZ模型\\五月\n大小      36.4\
+    \ MB\n类别数    9\n\n【成绩】37 张手工标注测试集 / 29 个框，置信度 0.30\n    F0.5     0.548\n    召回\
+    \     27.6%\n    精度     72.7%\n    漏检     21 个\n    误检     3 个\n\n【特性】\n    闪光/大灯类\
+    \   有  第 [7, 8] 类。敌人打闪光或开手电时，人形过曝但这两类仍能识别，可作为补框线索\n    队友类       有  第 [2] 类。可以彻底避免锁队友，不需要额外的标记检测\n\
+    \n【类别表】\n    0  身体\n    1  头\n    2  队友\n    3  ai\n    4  倒地\n    5  靶场头\n  \
+    \  6  靶场身体\n    7  闪光\n    8  大灯\n\n【推荐配置】\ndetect:\n  weights: models/05_第5名_sjz大碗公益-v26s-nms-640.onnx\n\
+    \  imgsz: 640\n  conf: 0.25\n  classes: [0, 3, 4]\ntarget:\n  exclude_classes:\
+    \ [1, 2, 5, 6, 7, 8]\n  class_priority: {0: 1.0, 3: 0.88, 4: 0.88}\n\n【怎么用】\n\
+    \  1. 把 models/ 里的文件放到 Mac 上的 df-aim/weights/\n  2. 改 config.yaml 的 detect.weights\
+    \ 指向它\n  3. 按上面的类别表设 classes 和 exclude_classes\n  4. output.backend 保持 null（不发鼠标事件），先看框准不准\n"
+  bench:
+    best_ms: 14.0
+    best_option: mlprogram
+    fallback_to_cpu: false
+    cpu_ms: 155.29
+    eps:
+      default: 21.77
+      mlprogram: 14.0
+      mlprogram+static: 14.24
+      cpu_only: 155.29
+- id: '06'
+  rank: 6
+  name: YE_v11m_GY_416x416
+  file: models/榜单/06_第6名_YE_v11m_GY_416x416.onnx
+  available: true
+  size_mb: 80.3
+  input_hw:
+  - 416
+  - 416
+  input_size: 416
+  output_shape:
+  - 1
+  - 10
+  - 3549
+  layout: yolo
+  head: v8
+  nc_output: 6
+  names_meta:
+    '0': body
+    '1': head
+    '2': teammate
+    '3': ai
+    '4': tool
+    '5': down
+  class_table:
+  - id: 0
+    raw: body
+    role: enemy
+  - id: 1
+    raw: head
+    role: head
+  - id: 2
+    raw: teammate
+    role: teammate
+  - id: 3
+    raw: ai
+    role: bot
+  - id: 4
+    raw: tool
+    role: item
+  - id: 5
+    raw: down
+    role: downed
+  roles:
+    enemy: &id026
+    - 0
+    head: &id028
+    - 1
+    teammate: &id029
+    - 2
+    bot: &id027
+    - 3
+    item:
+    - 4
+    downed: &id030
+    - 5
+  role_classes:
+    enemy: *id026
+    bot: *id027
+    head: *id028
+    teammate: *id029
+    downed: *id030
+  classes:
+  - 0
+  - 3
+  - 5
+  exclude_classes:
+  - 1
+  - 2
+  - 4
+  include_downed: true
+  scores:
+    f05: 0.538
+    recall: 24.1
+    precision: 77.8
+    miss: 22
+    false_pos: 2
+  note_features:
+    flash: false
+    teammate: true
+  real_features:
+    flash: false
+    teammate: true
+  recommended_conf: 0.25
+  source: sjz 顶级模型无加密\SJZ模型\烨
+  meta:
+    description: Ultralytics YOLO11m model trained on D:\shujuji\DF_0130\data.yaml
+    task: detect
+    version: 8.4.67
+    imgsz: '[416, 416]'
+    date: '2026-09-07T18:32:57.597124'
+    end2end: 'False'
+  warnings: []
+  note_file: 06_第6名_YE_v11m_GY_416x416.txt
+  说明: "模型说明 — 第 6 名\n================================================\n\n文件      06_第6名_YE_v11m_GY_416x416.onnx\n\
+    原始名    YE_v11m_GY_416x416.onnx\n来源      sjz 顶级模型无加密\\SJZ模型\\烨\n大小      76.6 MB\n\
+    类别数    6\n\n【成绩】37 张手工标注测试集 / 29 个框，置信度 0.30\n    F0.5     0.538\n    召回     24.1%\n\
+    \    精度     77.8%\n    漏检     22 个\n    误检     2 个\n\n【特性】\n    闪光/大灯类   无\n \
+    \   队友类       有  第 [2] 类。可以彻底避免锁队友，不需要额外的标记检测\n\n【类别表】\n    0  身体\n    1  头\n\
+    \    2  队友\n    3  人机\n    4  道具\n    5  倒地\n\n【推荐配置】\ndetect:\n  weights: models/06_第6名_YE_v11m_GY_416x416.onnx\n\
+    \  imgsz: 640\n  conf: 0.25\n  classes: [0, 3, 5]\ntarget:\n  exclude_classes:\
+    \ [1, 2, 4]\n  class_priority: {0: 1.0, 3: 0.88, 5: 0.88}\n\n【怎么用】\n  1. 把 models/\
+    \ 里的文件放到 Mac 上的 df-aim/weights/\n  2. 改 config.yaml 的 detect.weights 指向它\n  3.\
+    \ 按上面的类别表设 classes 和 exclude_classes\n  4. output.backend 保持 null（不发鼠标事件），先看框准不准\n"
+  bench:
+    best_ms: 13.01
+    best_option: default
+    fallback_to_cpu: false
+    cpu_ms: 201.01
+    eps:
+      default: 13.01
+      mlprogram: 17.65
+      mlprogram+static: 17.86
+      cpu_only: 201.01
+- id: '07'
+  rank: 7
+  name: Dawan_0121_v11s_416
+  file: models/榜单/07_第7名_Dawan_0121_v11s_416.onnx
+  available: true
+  size_mb: 35.9
+  input_hw:
+  - 416
+  - 416
+  input_size: 416
+  output_shape:
+  - 1
+  - 11
+  - 3549
+  layout: yolo
+  head: v8
+  nc_output: 7
+  names_meta:
+    '0': diren
+    '1': direntoubu
+    '2': duiyou
+    '3': xiaobing
+    '4': daodi
+    '5': bachan
+    '6': bachangtou
+  class_table:
+  - id: 0
+    raw: diren
+    role: enemy
+  - id: 1
+    raw: direntoubu
+    role: head
+  - id: 2
+    raw: duiyou
+    role: teammate
+  - id: 3
+    raw: xiaobing
+    role: bot
+  - id: 4
+    raw: daodi
+    role: downed
+  - id: 5
+    raw: bachan
+    role: range
+  - id: 6
+    raw: bachangtou
+    role: range_head
+  roles:
+    enemy: &id031
+    - 0
+    head: &id033
+    - 1
+    teammate: &id034
+    - 2
+    bot: &id032
+    - 3
+    downed: &id035
+    - 4
+    range:
+    - 5
+    range_head:
+    - 6
+  role_classes:
+    enemy: *id031
+    bot: *id032
+    head: *id033
+    teammate: *id034
+    downed: *id035
+  classes:
+  - 0
+  - 3
+  - 4
+  exclude_classes:
+  - 1
+  - 2
+  - 5
+  - 6
+  include_downed: true
+  scores:
+    f05: 0.538
+    recall: 24.1
+    precision: 77.8
+    miss: 22
+    false_pos: 2
+  note_features:
+    flash: true
+    teammate: true
+  real_features:
+    flash: false
+    teammate: true
+  recommended_conf: 0.25
+  source: sjz 顶级模型无加密\SJZ模型\五月
+  meta:
+    description: Ultralytics YOLO11s model trained on coco.yaml
+    task: detect
+    version: 8.3.155
+    imgsz: '[416, 416]'
+    date: '2026-03-04T14:20:24.238971'
+  warnings:
+  - 说明文件写闪光/大灯=有，实际模型没有这些输出通道
+  - 说明文件写类别数 9，模型实际 7 类
+  note_file: 07_第7名_Dawan_0121_v11s_416.txt
+  说明: "模型说明 — 第 7 名\n================================================\n\n文件      07_第7名_Dawan_0121_v11s_416.onnx\n\
+    原始名    Dawan_0121_v11s_416.onnx\n来源      sjz 顶级模型无加密\\SJZ模型\\五月\n大小      34.2\
+    \ MB\n类别数    9\n\n【成绩】37 张手工标注测试集 / 29 个框，置信度 0.30\n    F0.5     0.538\n    召回\
+    \     24.1%\n    精度     77.8%\n    漏检     22 个\n    误检     2 个\n\n【特性】\n    闪光/大灯类\
+    \   有  第 [7, 8] 类。敌人打闪光或开手电时，人形过曝但这两类仍能识别，可作为补框线索\n    队友类       有  第 [2] 类。可以彻底避免锁队友，不需要额外的标记检测\n\
+    \n【类别表】\n    0  身体\n    1  头\n    2  队友\n    3  ai\n    4  倒地\n    5  靶场头\n  \
+    \  6  靶场身体\n    7  闪光\n    8  大灯\n\n【推荐配置】\ndetect:\n  weights: models/07_第7名_Dawan_0121_v11s_416.onnx\n\
+    \  imgsz: 640\n  conf: 0.25\n  classes: [0, 3, 4]\ntarget:\n  exclude_classes:\
+    \ [1, 2, 5, 6, 7, 8]\n  class_priority: {0: 1.0, 3: 0.88, 4: 0.88}\n\n【怎么用】\n\
+    \  1. 把 models/ 里的文件放到 Mac 上的 df-aim/weights/\n  2. 改 config.yaml 的 detect.weights\
+    \ 指向它\n  3. 按上面的类别表设 classes 和 exclude_classes\n  4. output.backend 保持 null（不发鼠标事件），先看框准不准\n"
+  bench:
+    best_ms: 8.31
+    best_option: mlprogram+static
+    fallback_to_cpu: false
+    cpu_ms: 70.03
+    eps:
+      default: 9.66
+      mlprogram: 8.4
+      mlprogram+static: 8.31
+      cpu_only: 70.03
+- id: 08
+  rank: 8
+  name: yev26m_0720-640
+  file: models/榜单/08_第8名_yev26m_0720-640.onnx
+  available: true
+  size_mb: 81.7
+  input_hw:
+  - 640
+  - 640
+  input_size: 640
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: e2e
+  nc_output: null
+  names_meta:
+    '0': body
+    '1': head
+    '2': teammate
+    '3': ai
+    '4': tool
+    '5': down
+  class_table:
+  - id: 0
+    raw: body
+    role: enemy
+  - id: 1
+    raw: head
+    role: head
+  - id: 2
+    raw: teammate
+    role: teammate
+  - id: 3
+    raw: ai
+    role: bot
+  - id: 4
+    raw: tool
+    role: item
+  - id: 5
+    raw: down
+    role: downed
+  roles:
+    enemy: &id036
+    - 0
+    head: &id038
+    - 1
+    teammate: &id039
+    - 2
+    bot: &id037
+    - 3
+    item:
+    - 4
+    downed: &id040
+    - 5
+  role_classes:
+    enemy: *id036
+    bot: *id037
+    head: *id038
+    teammate: *id039
+    downed: *id040
+  classes:
+  - 0
+  - 3
+  - 5
+  exclude_classes:
+  - 1
+  - 2
+  - 4
+  include_downed: true
+  scores:
+    f05: 0.519
+    recall: 27.6
+    precision: 66.7
+    miss: 21
+    false_pos: 4
+  note_features:
+    flash: false
+    teammate: true
+  real_features:
+    flash: false
+    teammate: true
+  recommended_conf: 0.25
+  source: sjz 顶级模型无加密\SJZ模型\烨
+  meta:
+    description: Ultralytics YOLO26m model trained on /root/autodl-tmp/DF_0130/data.yaml
+    task: detect
+    version: 8.4.67
+    imgsz: '[640, 640]'
+    date: '2026-07-20T15:07:25.229728'
+    end2end: 'True'
+  warnings: []
+  note_file: 08_第8名_yev26m_0720-640.txt
+  说明: "模型说明 — 第 8 名\n================================================\n\n文件      08_第8名_yev26m_0720-640.onnx\n\
+    原始名    yev26m_0720-640.onnx\n来源      sjz 顶级模型无加密\\SJZ模型\\烨\n大小      77.9 MB\n\
+    类别数    6\n\n【成绩】37 张手工标注测试集 / 29 个框，置信度 0.30\n    F0.5     0.519\n    召回     27.6%\n\
+    \    精度     66.7%\n    漏检     21 个\n    误检     4 个\n\n【特性】\n    闪光/大灯类   无\n \
+    \   队友类       有  第 [2] 类。可以彻底避免锁队友，不需要额外的标记检测\n\n【类别表】\n    0  身体\n    1  头\n\
+    \    2  队友\n    3  人机\n    4  道具\n    5  倒地\n\n【推荐配置】\ndetect:\n  weights: models/08_第8名_yev26m_0720-640.onnx\n\
+    \  imgsz: 640\n  conf: 0.25\n  classes: [0, 3, 5]\ntarget:\n  exclude_classes:\
+    \ [1, 2, 4]\n  class_priority: {0: 1.0, 3: 0.88, 5: 0.88}\n\n【怎么用】\n  1. 把 models/\
+    \ 里的文件放到 Mac 上的 df-aim/weights/\n  2. 改 config.yaml 的 detect.weights 指向它\n  3.\
+    \ 按上面的类别表设 classes 和 exclude_classes\n  4. output.backend 保持 null（不发鼠标事件），先看框准不准\n"
+  bench:
+    best_ms: 31.19
+    best_option: default
+    fallback_to_cpu: false
+    cpu_ms: 459.27
+    eps:
+      default: 31.19
+      mlprogram: 33.31
+      mlprogram+static: 33.4
+      cpu_only: 459.27
+- id: 09
+  rank: 9
+  name: SF_v26m_501_640
+  file: models/榜单/09_第9名_SF_v26m_501_640.onnx
+  available: true
+  size_mb: 81.7
+  input_hw:
+  - 640
+  - 640
+  input_size: 640
+  output_shape:
+  - 1
+  - 300
+  - 6
+  layout: e2e
+  head: e2e
+  nc_output: null
+  names_meta:
+    '0': banshen
+    '1': tou
+    '2': duiyou
+    '3': ai
+    '4': daodi
+    '5': bachangtou
+    '6': bachangshen
+    '7': shanguang
+    '8': deng
+  class_table:
+  - id: 0
+    raw: banshen
+    role: enemy
+  - id: 1
+    raw: tou
+    role: head
+  - id: 2
+    raw: duiyou
+    role: teammate
+  - id: 3
+    raw: ai
+    role: bot
+  - id: 4
+    raw: daodi
+    role: downed
+  - id: 5
+    raw: bachangtou
+    role: range_head
+  - id: 6
+    raw: bachangshen
+    role: range_body
+  - id: 7
+    raw: shanguang
+    role: flash
+  - id: 8
+    raw: deng
+    role: light
+  roles:
+    enemy: &id041
+    - 0
+    head: &id043
+    - 1
+    teammate: &id044
+    - 2
+    bot: &id042
+    - 3
+    downed: &id045
+    - 4
+    range_head:
+    - 5
+    range_body:
+    - 6
+    flash:
+    - 7
+    light:
+    - 8
+  role_classes:
+    enemy: *id041
+    bot: *id042
+    head: *id043
+    teammate: *id044
+    downed: *id045
+  classes:
+  - 0
+  - 3
+  - 4
+  exclude_classes:
+  - 1
+  - 2
+  - 5
+  - 6
+  - 7
+  - 8
+  include_downed: true
+  scores:
+    f05: 0.507
+    recall: 24.1
+    precision: 70.0
+    miss: 22
+    false_pos: 3
+  note_features:
+    flash: true
+    teammate: true
+  real_features:
+    flash: true
+    teammate: true
+  recommended_conf: 0.25
+  source: sjz 顶级模型无加密\SJZ模型\五月
+  meta:
+    description: Ultralytics YOLO26m model trained on /root/autodl-tmp/YOLO_Dataset/dataset.yaml
+    task: detect
+    version: 8.4.12
+    imgsz: '[640, 640]'
+    date: '2026-05-03T04:49:39.115137'
+    end2end: 'True'
+  warnings: []
+  note_file: 09_第9名_SF_v26m_501_640.txt
+  说明: "模型说明 — 第 9 名\n================================================\n\n文件      09_第9名_SF_v26m_501_640.onnx\n\
+    原始名    SF_v26m_501_640.onnx\n来源      sjz 顶级模型无加密\\SJZ模型\\五月\n大小      78.0 MB\n\
+    类别数    9\n\n【成绩】37 张手工标注测试集 / 29 个框，置信度 0.30\n    F0.5     0.507\n    召回     24.1%\n\
+    \    精度     70.0%\n    漏检     22 个\n    误检     3 个\n\n【特性】\n    闪光/大灯类   有  第\
+    \ [7, 8] 类。敌人打闪光或开手电时，人形过曝但这两类仍能识别，可作为补框线索\n    队友类       有  第 [2] 类。可以彻底避免锁队友，不需要额外的标记检测\n\
+    \n【类别表】\n    0  身体\n    1  头\n    2  队友\n    3  ai\n    4  倒地\n    5  靶场头\n  \
+    \  6  靶场身体\n    7  闪光\n    8  大灯\n\n【推荐配置】\ndetect:\n  weights: models/09_第9名_SF_v26m_501_640.onnx\n\
+    \  imgsz: 640\n  conf: 0.25\n  classes: [0, 3, 4]\ntarget:\n  exclude_classes:\
+    \ [1, 2, 5, 6, 7, 8]\n  class_priority: {0: 1.0, 3: 0.88, 4: 0.88}\n\n【怎么用】\n\
+    \  1. 把 models/ 里的文件放到 Mac 上的 df-aim/weights/\n  2. 改 config.yaml 的 detect.weights\
+    \ 指向它\n  3. 按上面的类别表设 classes 和 exclude_classes\n  4. output.backend 保持 null（不发鼠标事件），先看框准不准\n"
+  bench:
+    best_ms: 31.59
+    best_option: default
+    fallback_to_cpu: false
+    cpu_ms: 457.03
+    eps:
+      default: 31.59
+      mlprogram: 33.43
+      mlprogram+static: 33.41
+      cpu_only: 457.03
+- id: '10'
+  rank: 10
+  name: YE_v11m_GY_640x640
+  file: models/榜单/10_第10名_YE_v11m_GY_640x640.onnx
+  available: true
+  size_mb: 80.4
+  input_hw:
+  - 640
+  - 640
+  input_size: 640
+  output_shape:
+  - 1
+  - 10
+  - 8400
+  layout: yolo
+  head: v8
+  nc_output: 6
+  names_meta:
+    '0': body
+    '1': head
+    '2': teammate
+    '3': ai
+    '4': tool
+    '5': down
+  class_table:
+  - id: 0
+    raw: body
+    role: enemy
+  - id: 1
+    raw: head
+    role: head
+  - id: 2
+    raw: teammate
+    role: teammate
+  - id: 3
+    raw: ai
+    role: bot
+  - id: 4
+    raw: tool
+    role: item
+  - id: 5
+    raw: down
+    role: downed
+  roles:
+    enemy: &id046
+    - 0
+    head: &id048
+    - 1
+    teammate: &id049
+    - 2
+    bot: &id047
+    - 3
+    item:
+    - 4
+    downed: &id050
+    - 5
+  role_classes:
+    enemy: *id046
+    bot: *id047
+    head: *id048
+    teammate: *id049
+    downed: *id050
+  classes:
+  - 0
+  - 3
+  - 5
+  exclude_classes:
+  - 1
+  - 2
+  - 4
+  include_downed: true
+  scores:
+    f05: 0.507
+    recall: 24.1
+    precision: 70.0
+    miss: 22
+    false_pos: 3
+  note_features:
+    flash: false
+    teammate: true
+  real_features:
+    flash: false
+    teammate: true
+  recommended_conf: 0.25
+  source: sjz 顶级模型无加密\SJZ模型\烨
+  meta:
+    description: Ultralytics YOLO11m model trained on D:\shujuji\DF_0130\data.yaml
+    task: detect
+    version: 8.4.67
+    imgsz: '[640, 640]'
+    date: '2026-09-07T18:32:54.098369'
+    end2end: 'False'
+  warnings: []
+  note_file: 10_第10名_YE_v11m_GY_640x640.txt
+  说明: "模型说明 — 第 10 名\n================================================\n\n文件     \
+    \ 10_第10名_YE_v11m_GY_640x640.onnx\n原始名    YE_v11m_GY_640x640.onnx\n来源      sjz\
+    \ 顶级模型无加密\\SJZ模型\\烨\n大小      76.7 MB\n类别数    6\n\n【成绩】37 张手工标注测试集 / 29 个框，置信度\
+    \ 0.30\n    F0.5     0.507\n    召回     24.1%\n    精度     70.0%\n    漏检     22\
+    \ 个\n    误检     3 个\n\n【特性】\n    闪光/大灯类   无\n    队友类       有  第 [2] 类。可以彻底避免锁队友，不需要额外的标记检测\n\
+    \n【类别表】\n    0  身体\n    1  头\n    2  队友\n    3  人机\n    4  道具\n    5  倒地\n\n【推荐配置】\n\
+    detect:\n  weights: models/10_第10名_YE_v11m_GY_640x640.onnx\n  imgsz: 640\n  conf:\
+    \ 0.25\n  classes: [0, 3, 5]\ntarget:\n  exclude_classes: [1, 2, 4]\n  class_priority:\
+    \ {0: 1.0, 3: 0.88, 5: 0.88}\n\n【怎么用】\n  1. 把 models/ 里的文件放到 Mac 上的 df-aim/weights/\n\
+    \  2. 改 config.yaml 的 detect.weights 指向它\n  3. 按上面的类别表设 classes 和 exclude_classes\n\
+    \  4. output.backend 保持 null（不发鼠标事件），先看框准不准\n"
+  bench:
+    best_ms: 30.65
+    best_option: default
+    fallback_to_cpu: false
+    cpu_ms: 456.14
+    eps:
+      default: 30.65
+      mlprogram: 32.3
+      mlprogram+static: 31.83
+      cpu_only: 456.14
+- id: '11'
+  rank: 11
+  name: HJ0320V8_416
+  file: models/榜单/11_第11名_HJ0320V8_416.onnx
+  available: true
+  size_mb: 44.7
+  input_hw:
+  - 416
+  - 416
+  input_size: 416
+  output_shape:
+  - 1
+  - 8
+  - 3549
+  layout: yolo
+  head: v8
+  nc_output: 4
+  names_meta:
+    '0': 身体
+    '1': 头部
+    '2': 队友
+    '3': AI
+    '4': 盾构
+  class_table:
+  - id: 0
+    raw: 身体
+    role: enemy
+  - id: 1
+    raw: 头部
+    role: head
+  - id: 2
+    raw: 队友
+    role: teammate
+  - id: 3
+    raw: AI
+    role: bot
+  roles:
+    enemy: &id051
+    - 0
+    head: &id053
+    - 1
+    teammate: &id054
+    - 2
+    bot: &id052
+    - 3
+  role_classes:
+    enemy: *id051
+    bot: *id052
+    head: *id053
+    teammate: *id054
+    downed: []
+  classes:
+  - 0
+  - 3
+  exclude_classes:
+  - 1
+  - 2
+  include_downed: false
+  scores:
+    f05: 0.507
+    recall: 24.1
+    precision: 70.0
+    miss: 22
+    false_pos: 3
+  note_features:
+    flash: false
+    teammate: true
+  real_features:
+    flash: false
+    teammate: true
+  recommended_conf: 0.25
+  source: sjz 顶级模型无加密\SJZ模型\0320 sjz_HJ模型v8全尺寸
+  meta:
+    description: Ultralytics best model trained on C:/HJ/34w
+    task: detect
+    version: 9.2.173
+    imgsz: '[416, 416]'
+    date: '2026-03-20T14:20:24.238971'
+  warnings:
+  - 输出通道 8 与元数据类别数 5 对不上（4+4=8）；按 4 类解析，多出来的类名被忽略
+  - 说明文件写类别数 5，模型实际 4 类
+  - 模型带 encryption encoding 元数据（被改过/混淆过），行为需实测确认
+  note_file: 11_第11名_HJ0320V8_416.txt
+  说明: "模型说明 — 第 11 名\n================================================\n\n文件     \
+    \ 11_第11名_HJ0320V8_416.onnx\n原始名    HJ0320V8_416.onnx\n来源      sjz 顶级模型无加密\\SJZ模型\\\
+    0320 sjz_HJ模型v8全尺寸\n大小      42.6 MB\n类别数    5\n\n【成绩】37 张手工标注测试集 / 29 个框，置信度 0.30\n\
+    \    F0.5     0.507\n    召回     24.1%\n    精度     70.0%\n    漏检     22 个\n   \
+    \ 误检     3 个\n\n【特性】\n    闪光/大灯类   无\n    队友类       有  第 [2] 类。可以彻底避免锁队友，不需要额外的标记检测\n\
+    \n【类别表】\n    0  身体\n    1  头\n    2  队友\n    3  AI\n    4  盾构\n\n【推荐配置】\ndetect:\n\
+    \  weights: models/11_第11名_HJ0320V8_416.onnx\n  imgsz: 640\n  conf: 0.25\n  classes:\
+    \ [0, 3]\ntarget:\n  exclude_classes: [1, 2, 4]\n  class_priority: {0: 1.0, 3:\
+    \ 0.88}\n\n【怎么用】\n  1. 把 models/ 里的文件放到 Mac 上的 df-aim/weights/\n  2. 改 config.yaml\
+    \ 的 detect.weights 指向它\n  3. 按上面的类别表设 classes 和 exclude_classes\n  4. output.backend\
+    \ 保持 null（不发鼠标事件），先看框准不准\n"
+  bench:
+    best_ms: 4.71
+    best_option: default
+    fallback_to_cpu: false
+    cpu_ms: 88.44
+    eps:
+      default: 4.71
+      mlprogram: 8.22
+      mlprogram+static: 8.16
+      cpu_only: 88.44
+- id: '12'
+  rank: 12
+  name: xc_V11m_416_fp16
+  file: models/榜单/12_第12名_xc_V11m_416_fp16.onnx
+  available: true
+  size_mb: 40.2
+  input_hw:
+  - 416
+  - 416
+  input_size: 416
+  output_shape:
+  - 1
+  - 14
+  - 3549
+  layout: yolo
+  head: v8
+  nc_output: 10
+  names_meta:
+    '0': 身体
+    '1': 头
+    '2': 队友
+    '3': 倒地
+    '4': 手
+    '5': 靶场头
+    '6': 靶场身
+    '7': 闪光
+    '8': 灯
+    '9': 小兵
+  class_table:
+  - id: 0
+    raw: 身体
+    role: enemy
+  - id: 1
+    raw: 头
+    role: head
+  - id: 2
+    raw: 队友
+    role: teammate
+  - id: 3
+    raw: 倒地
+    role: downed
+  - id: 4
+    raw: 手
+    role: hand
+  - id: 5
+    raw: 靶场头
+    role: range_head
+  - id: 6
+    raw: 靶场身
+    role: range_body
+  - id: 7
+    raw: 闪光
+    role: flash
+  - id: 8
+    raw: 灯
+    role: light
+  - id: 9
+    raw: 小兵
+    role: bot
+  roles:
+    enemy: &id055
+    - 0
+    head: &id057
+    - 1
+    teammate: &id058
+    - 2
+    downed: &id059
+    - 3
+    hand:
+    - 4
+    range_head:
+    - 5
+    range_body:
+    - 6
+    flash:
+    - 7
+    light:
+    - 8
+    bot: &id056
+    - 9
+  role_classes:
+    enemy: *id055
+    bot: *id056
+    head: *id057
+    teammate: *id058
+    downed: *id059
+  classes:
+  - 0
+  - 3
+  - 9
+  exclude_classes:
+  - 1
+  - 2
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  include_downed: true
+  scores:
+    f05: 0.492
+    recall: 20.7
+    precision: 75.0
+    miss: 23
+    false_pos: 2
+  note_features:
+    flash: true
+    teammate: true
+  real_features:
+    flash: true
+    teammate: true
+  recommended_conf: 0.25
+  source: sjz 顶级模型无加密\SJZ模型\星辰最新
+  meta:
+    description: Ultralytics YOLO11m model trained on C:\Users\Administrator\Desktop\模型\data.yaml
+    task: detect
+    version: 8.4.80
+    imgsz: '[416, 416]'
+    date: '2026-07-11T14:37:50.724428'
+    end2end: 'False'
+  warnings: []
+  note_file: 12_第12名_xc_V11m_416_fp16.txt
+  说明: "模型说明 — 第 12 名\n================================================\n\n文件     \
+    \ 12_第12名_xc_V11m_416_fp16.onnx\n原始名    xc_V11m_416_fp16.onnx\n来源      sjz 顶级模型无加密\\\
+    SJZ模型\\星辰最新\n大小      38.4 MB\n类别数    10\n\n【成绩】37 张手工标注测试集 / 29 个框，置信度 0.30\n\
+    \    F0.5     0.492\n    召回     20.7%\n    精度     75.0%\n    漏检     23 个\n   \
+    \ 误检     2 个\n\n【特性】\n    闪光/大灯类   有  第 [7, 8] 类。敌人打闪光或开手电时，人形过曝但这两类仍能识别，可作为补框线索\n\
+    \    队友类       有  第 [2] 类。可以彻底避免锁队友，不需要额外的标记检测\n\n【类别表】\n    0  身体\n    1  头\n\
+    \    2  队友\n    3  倒地\n    4  手\n    5  靶场头\n    6  靶场身\n    7  闪光\n    8  灯\n\
+    \    9  小兵\n\n【推荐配置】\ndetect:\n  weights: models/12_第12名_xc_V11m_416_fp16.onnx\n\
+    \  imgsz: 640\n  conf: 0.25\n  classes: [0, 3, 9]\ntarget:\n  exclude_classes:\
+    \ [1, 2, 4, 5, 6, 7, 8]\n  class_priority: {0: 1.0, 3: 0.88, 9: 0.88}\n\n【怎么用】\n\
+    \  1. 把 models/ 里的文件放到 Mac 上的 df-aim/weights/\n  2. 改 config.yaml 的 detect.weights\
+    \ 指向它\n  3. 按上面的类别表设 classes 和 exclude_classes\n  4. output.backend 保持 null（不发鼠标事件），先看框准不准\n"
+  bench:
+    best_ms: 6.5
+    best_option: mlprogram+static
+    fallback_to_cpu: false
+    cpu_ms: 205.14
+    eps:
+      default: 206.51
+      mlprogram: 6.56
+      mlprogram+static: 6.5
+      cpu_only: 205.14
+ranking_top:
+- rank: 1
+  f05: 0.645
+  recall: 41.4%
+  precision: 75.0%
+  flash: true
+  teammate: true
+  name: SJZ大狗v11m大型高精模型 640.onnx
+- rank: 2
+  f05: 0.596
+  recall: 44.8%
+  precision: 65.0%
+  flash: false
+  teammate: false
+  name: TYv11m_960.onnx
+- rank: 3
+  f05: 0.584
+  recall: 31.0%
+  precision: 75.0%
+  flash: true
+  teammate: true
+  name: SB0520v26m_640(1).onnx
+- rank: 4
+  f05: 0.584
+  recall: 31.0%
+  precision: 75.0%
+  flash: false
+  teammate: false
+  name: 6AY_v26m_0917_416x416.onnx
+- rank: 5
+  f05: 0.584
+  recall: 31.0%
+  precision: 75.0%
+  flash: false
+  teammate: true
+  name: sjz_bb_260305_v11s_640.onnx
+- rank: 6
+  f05: 0.567
+  recall: 37.9%
+  precision: 64.7%
+  flash: false
+  teammate: false
+  name: 菜狗模型_v11s_0601_640.onnx
+- rank: 7
+  f05: 0.548
+  recall: 27.6%
+  precision: 72.7%
+  flash: false
+  teammate: false
+  name: 洲正版李前墨v11-640-0敌1友2热能3盾狗(1).onnx
+- rank: 8
+  f05: 0.548
+  recall: 27.6%
+  precision: 72.7%
+  flash: false
+  teammate: true
+  name: 芭比狗v26s高精v26s高精640.onnx
+- rank: 9
+  f05: 0.548
+  recall: 27.6%
+  precision: 72.7%
+  flash: true
+  teammate: true
+  name: sjz大碗公益-v26s-nms-640.onnx
+- rank: 10
+  f05: 0.538
+  recall: 24.1%
+  precision: 77.8%
+  flash: false
+  teammate: true
+  name: YE_v11m_GY_416x416.onnx
+- rank: 11
+  f05: 0.538
+  recall: 24.1%
+  precision: 77.8%
+  flash: true
+  teammate: true
+  name: Dawan_0121_v11s_416.onnx
+- rank: 12
+  f05: 0.519
+  recall: 27.6%
+  precision: 66.7%
+  flash: false
+  teammate: true
+  name: yev26m_0720-640.onnx
+- rank: 13
+  f05: 0.507
+  recall: 24.1%
+  precision: 70.0%
+  flash: true
+  teammate: true
+  name: SF_v26m_501_640.onnx
+- rank: 14
+  f05: 0.507
+  recall: 24.1%
+  precision: 70.0%
+  flash: false
+  teammate: true
+  name: YE_v11m_GY_640x640.onnx
+- rank: 15
+  f05: 0.507
+  recall: 24.1%
+  precision: 70.0%
+  flash: false
+  teammate: true
+  name: HJ0320V8_416.onnx
+- rank: 16
+  f05: 0.494
+  recall: 27.6%
+  precision: 61.5%
+  flash: false
+  teammate: false
+  name: 6AY_v26m_0917_640x640.onnx
+- rank: 17
+  f05: 0.492
+  recall: 20.7%
+  precision: 75.0%
+  flash: true
+  teammate: true
+  name: xc_V11m_416_fp16.onnx
+- rank: 18
+  f05: 0.484
+  recall: 31.0%
+  precision: 56.2%
+  flash: true
+  teammate: true
+  name: SJZ-Babi-0513-v8s-640-FP16.onnx
+- rank: 19
+  f05: 0.479
+  recall: 24.1%
+  precision: 63.6%
+  flash: false
+  teammate: false
+  name: sjz320v8.onnx
+- rank: 20
+  f05: 0.479
+  recall: 24.1%
+  precision: 63.6%
+  flash: true
+  teammate: true
+  name: Dawan_0121_v11s_640.onnx
+- rank: 21
+  f05: 0.471
+  recall: 27.6%
+  precision: 57.1%
+  flash: true
+  teammate: true
+  name: 星辰_V11s_0707_320.onnx
+- rank: 22
+  f05: 0.462
+  recall: 20.7%
+  precision: 66.7%
+  flash: true
+  teammate: true
+  name: xc_V11m_416.onnx
+- rank: 23
+  f05: 0.462
+  recall: 20.7%
+  precision: 66.7%
+  flash: true
+  teammate: true
+  name: SJZ大狗大型v11m高精416.onnx
+- rank: 24
+  f05: 0.462
+  recall: 20.7%
+  precision: 66.7%
+  flash: false
+  teammate: true
+  name: YE_v26s_GY_640x640.onnx
+- rank: 25
+  f05: 0.462
+  recall: 20.7%
+  precision: 66.7%
+  flash: false
+  teammate: true
+  name: 0709v26s_416.onnx
+- rank: 26
+  f05: 0.462
+  recall: 20.7%
+  precision: 66.7%
+  flash: true
+  teammate: true
+  name: 大狗v26s高精416.onnx
+- rank: 27
+  f05: 0.455
+  recall: 24.1%
+  precision: 58.3%
+  flash: false
+  teammate: false
+  name: sjz_416A_v8s.onnx
+- rank: 28
+  f05: 0.449
+  recall: 27.6%
+  precision: 53.3%
+  flash: true
+  teammate: true
+  name: SF_v11s_501_640.onnx
+- rank: 29
+  f05: 0.439
+  recall: 17.2%
+  precision: 71.4%
+  flash: false
+  teammate: false
+  name: sjzs.onnx
+- rank: 30
+  f05: 0.435
+  recall: 20.7%
+  precision: 60.0%
+  flash: false
+  teammate: false
+  name: 6AY_v26m_1007_416x416  .onnx
+- rank: 31
+  f05: 0.435
+  recall: 20.7%
+  precision: 60.0%
+  flash: true
+  teammate: true
+  name: TYv11s 640.onnx
+- rank: 32
+  f05: 0.432
+  recall: 24.1%
+  precision: 53.8%
+  flash: false
+  teammate: false
+  name: 狗爷模型_v26m_0603_640.onnx
+- rank: 33
+  f05: 0.432
+  recall: 24.1%
+  precision: 53.8%
+  flash: false
+  teammate: false
+  name: 6AY_v26m_1007_640x640.onnx
+- rank: 34
+  f05: 0.432
+  recall: 24.1%
+  precision: 53.8%
+  flash: false
+  teammate: false
+  name: TYv11s_稳定版_640.onnx
+- rank: 35
+  f05: 0.412
+  recall: 27.6%
+  precision: 47.1%
+  flash: false
+  teammate: false
+  name: TYv11s_960.onnx
+- rank: 36
+  f05: 0.412
+  recall: 24.1%
+  precision: 50.0%
+  flash: false
+  teammate: false
+  name: TYv11m_640.onnx
+- rank: 37
+  f05: 0.412
+  recall: 24.1%
+  precision: 50.0%
+  flash: true
+  teammate: true
+  name: SF_v11n_501_640.onnx
+- rank: 38
+  f05: 0.411
+  recall: 20.7%
+  precision: 54.5%
+  flash: false
+  teammate: false
+  name: 狗爷模型_v26m_0603_416.onnx
+- rank: 39
+  f05: 0.411
+  recall: 20.7%
+  precision: 54.5%
+  flash: false
+  teammate: false
+  name: 洲正版李前墨v11-416-0敌1友2热能3盾狗.onnx
+- rank: 40
+  f05: 0.411
+  recall: 20.7%
+  precision: 54.5%
+  flash: false
+  teammate: false
+  name: TYv11s_640.onnx
+- rank: 41
+  f05: 0.411
+  recall: 20.7%
+  precision: 54.5%
+  flash: false
+  teammate: false
+  name: yolo11n_640.onnx
+- rank: 42
+  f05: 0.41
+  recall: 17.2%
+  precision: 62.5%
+  flash: false
+  teammate: false
+  name: 6AY_v26m_0917_320x320.onnx
+- rank: 43
+  f05: 0.41
+  recall: 17.2%
+  precision: 62.5%
+  flash: true
+  teammate: true
+  name: sjz_bb_260305_v11s_416.onnx
+- rank: 44
+  f05: 0.408
+  recall: 13.8%
+  precision: 80.0%
+  flash: false
+  teammate: true
+  name: HJ0320V8_320.onnx
+- rank: 45
+  f05: 0.408
+  recall: 13.8%
+  precision: 80.0%
+  flash: false
+  teammate: true
+  name: YE_v26s_GY_416x416.onnx
+- rank: 46
+  f05: 0.408
+  recall: 13.8%
+  precision: 80.0%
+  flash: true
+  teammate: true
+  name: Dawan_0121_v11s_320.onnx
+- rank: 47
+  f05: 0.393
+  recall: 24.1%
+  precision: 46.7%
+  flash: true
+  teammate: true
+  name: SF_v11m512.onnx
+- rank: 48
+  f05: 0.39
+  recall: 20.7%
+  precision: 50.0%
+  flash: false
+  teammate: false
+  name: TYv26m_960_FP32.onnx
+- rank: 49
+  f05: 0.39
+  recall: 20.7%
+  precision: 50.0%
+  flash: true
+  teammate: true
+  name: SF_v26s_501_640.onnx
+- rank: 50
+  f05: 0.385
+  recall: 17.2%
+  precision: 55.6%
+  flash: true
+  teammate: true
+  name: SB0520v26m_416(1).onnx

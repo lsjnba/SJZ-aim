@@ -1,0 +1,75 @@
+[
+  {
+    "model": "01",
+    "name": "SJZ大狗v11m大型高精模型640",
+    "input": 640,
+    "layout": "yolo",
+    "f0_5": 0.645,
+    "hot_frames_pct": 15.7,
+    "dets_per_frame": 0.19,
+    "class_hist": {
+      "0": 114
+    },
+    "conf_mean": 0.456,
+    "bbox_jitter_px": 0.94,
+    "id_switches_per_s": 1.3,
+    "infer_p50": 29.1,
+    "infer_p90": 29.5,
+    "fps_ceiling": 34.3
+  },
+  {
+    "model": "02",
+    "name": "SB0520v26m_640(1)",
+    "input": 640,
+    "layout": "e2e",
+    "f0_5": 0.584,
+    "hot_frames_pct": 0.5,
+    "dets_per_frame": 0.01,
+    "class_hist": {
+      "0": 3
+    },
+    "conf_mean": 0.547,
+    "bbox_jitter_px": 4.35,
+    "id_switches_per_s": 0.0,
+    "infer_p50": 32.8,
+    "infer_p90": 33.4,
+    "fps_ceiling": 30.5
+  },
+  {
+    "model": "03",
+    "name": "sjz_bb_260305_v11s_640",
+    "input": 640,
+    "layout": "yolo",
+    "f0_5": 0.584,
+    "hot_frames_pct": 3.2,
+    "dets_per_frame": 0.03,
+    "class_hist": {
+      "0": 19
+    },
+    "conf_mean": 0.48,
+    "bbox_jitter_px": 1.33,
+    "id_switches_per_s": 0.5,
+    "infer_p50": 15.2,
+    "infer_p90": 15.7,
+    "fps_ceiling": 65.9
+  },
+  {
+    "model": "11",
+    "name": "HJ0320V8_416",
+    "input": 416,
+    "layout": "yolo",
+    "f0_5": 0.507,
+    "hot_frames_pct": 11.7,
+    "dets_per_frame": 0.12,
+    "class_hist": {
+      "0": 60,
+      "3": 10
+    },
+    "conf_mean": 0.423,
+    "bbox_jitter_px": 4.35,
+    "id_switches_per_s": 1.0,
+    "infer_p50": 5.9,
+    "infer_p90": 6.4,
+    "fps_ceiling": 168.2
+  }
+]

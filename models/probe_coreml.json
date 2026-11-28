@@ -1,0 +1,350 @@
+[
+  {
+    "file": "01_第1名_SJZ大狗v11m大型高精模型640.onnx",
+    "size_mb": 80.3,
+    "input": [
+      1,
+      3,
+      640,
+      640
+    ],
+    "input_hw": [
+      640,
+      640
+    ],
+    "output": [
+      1,
+      9,
+      8400
+    ],
+    "layout": "yolo",
+    "nc_from_shape": 5,
+    "providers": [
+      "CoreMLExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "load_ms": 4003.1,
+    "first_run_ms": 67.7,
+    "infer_ms_median": 27.68,
+    "infer_ms_p90": 28.82
+  },
+  {
+    "file": "02_第2名_SB0520v26m_640(1).onnx",
+    "size_mb": 81.7,
+    "input": [
+      1,
+      3,
+      640,
+      640
+    ],
+    "input_hw": [
+      640,
+      640
+    ],
+    "output": [
+      1,
+      300,
+      6
+    ],
+    "layout": "yolo",
+    "nc_from_shape": 2,
+    "providers": [
+      "CoreMLExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "load_ms": 3865.7,
+    "first_run_ms": 54.1,
+    "infer_ms_median": 31.0,
+    "infer_ms_p90": 32.3
+  },
+  {
+    "file": "03_第3名_sjz_bb_260305_v11s_640.onnx",
+    "size_mb": 37.9,
+    "input": [
+      1,
+      3,
+      640,
+      640
+    ],
+    "input_hw": [
+      640,
+      640
+    ],
+    "output": [
+      1,
+      11,
+      8400
+    ],
+    "layout": "yolo",
+    "nc_from_shape": 7,
+    "providers": [
+      "CoreMLExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "load_ms": 2132.2,
+    "first_run_ms": 27.5,
+    "infer_ms_median": 19.76,
+    "infer_ms_p90": 23.06
+  },
+  {
+    "file": "04_第4名_芭比狗v26s高精v26s高精640.onnx",
+    "size_mb": 38.2,
+    "input": [
+      1,
+      3,
+      640,
+      640
+    ],
+    "input_hw": [
+      640,
+      640
+    ],
+    "output": [
+      1,
+      300,
+      6
+    ],
+    "layout": "yolo",
+    "nc_from_shape": 2,
+    "providers": [
+      "CoreMLExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "load_ms": 2480.2,
+    "first_run_ms": 33.9,
+    "infer_ms_median": 20.61,
+    "infer_ms_p90": 24.24
+  },
+  {
+    "file": "05_第5名_sjz大碗公益-v26s-nms-640.onnx",
+    "size_mb": 38.2,
+    "input": [
+      1,
+      3,
+      640,
+      640
+    ],
+    "input_hw": [
+      640,
+      640
+    ],
+    "output": [
+      1,
+      11,
+      8400
+    ],
+    "layout": "yolo",
+    "nc_from_shape": 7,
+    "providers": [
+      "CoreMLExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "load_ms": 2518.9,
+    "first_run_ms": 33.9,
+    "infer_ms_median": 20.12,
+    "infer_ms_p90": 23.88
+  },
+  {
+    "file": "06_第6名_YE_v11m_GY_416x416.onnx",
+    "size_mb": 80.3,
+    "input": [
+      1,
+      3,
+      416,
+      416
+    ],
+    "input_hw": [
+      416,
+      416
+    ],
+    "output": [
+      1,
+      10,
+      3549
+    ],
+    "layout": "yolo",
+    "nc_from_shape": 6,
+    "providers": [
+      "CoreMLExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "load_ms": 3602.7,
+    "first_run_ms": 23.7,
+    "infer_ms_median": 13.5,
+    "infer_ms_p90": 15.72
+  },
+  {
+    "file": "07_第7名_Dawan_0121_v11s_416.onnx",
+    "size_mb": 35.9,
+    "input": [
+      1,
+      3,
+      416,
+      416
+    ],
+    "input_hw": [
+      416,
+      416
+    ],
+    "output": [
+      1,
+      11,
+      3549
+    ],
+    "layout": "yolo",
+    "nc_from_shape": 7,
+    "providers": [
+      "CoreMLExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "load_ms": 1974.8,
+    "first_run_ms": 17.2,
+    "infer_ms_median": 6.85,
+    "infer_ms_p90": 8.15
+  },
+  {
+    "file": "08_第8名_yev26m_0720-640.onnx",
+    "size_mb": 81.7,
+    "input": [
+      1,
+      3,
+      640,
+      640
+    ],
+    "input_hw": [
+      640,
+      640
+    ],
+    "output": [
+      1,
+      300,
+      6
+    ],
+    "layout": "yolo",
+    "nc_from_shape": 2,
+    "providers": [
+      "CoreMLExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "load_ms": 3870.7,
+    "first_run_ms": 50.5,
+    "infer_ms_median": 30.98,
+    "infer_ms_p90": 31.61
+  },
+  {
+    "file": "09_第9名_SF_v26m_501_640.onnx",
+    "size_mb": 81.7,
+    "input": [
+      1,
+      3,
+      640,
+      640
+    ],
+    "input_hw": [
+      640,
+      640
+    ],
+    "output": [
+      1,
+      300,
+      6
+    ],
+    "layout": "yolo",
+    "nc_from_shape": 2,
+    "providers": [
+      "CoreMLExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "load_ms": 3855.1,
+    "first_run_ms": 52.4,
+    "infer_ms_median": 32.93,
+    "infer_ms_p90": 34.25
+  },
+  {
+    "file": "10_第10名_YE_v11m_GY_640x640.onnx",
+    "size_mb": 80.4,
+    "input": [
+      1,
+      3,
+      640,
+      640
+    ],
+    "input_hw": [
+      640,
+      640
+    ],
+    "output": [
+      1,
+      10,
+      8400
+    ],
+    "layout": "yolo",
+    "nc_from_shape": 6,
+    "providers": [
+      "CoreMLExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "load_ms": 4008.1,
+    "first_run_ms": 42.4,
+    "infer_ms_median": 31.23,
+    "infer_ms_p90": 34.4
+  },
+  {
+    "file": "11_第11名_HJ0320V8_416.onnx",
+    "size_mb": 44.7,
+    "input": [
+      1,
+      3,
+      416,
+      416
+    ],
+    "input_hw": [
+      416,
+      416
+    ],
+    "output": [
+      1,
+      8,
+      3549
+    ],
+    "layout": "e2e",
+    "nc_from_shape": null,
+    "providers": [
+      "CoreMLExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "load_ms": 1640.6,
+    "first_run_ms": 10.8,
+    "infer_ms_median": 4.26,
+    "infer_ms_p90": 4.77
+  },
+  {
+    "file": "12_第12名_xc_V11m_416_fp16.onnx",
+    "size_mb": 40.2,
+    "input": [
+      1,
+      3,
+      416,
+      416
+    ],
+    "input_hw": [
+      416,
+      416
+    ],
+    "output": [
+      1,
+      14,
+      3549
+    ],
+    "layout": "yolo",
+    "nc_from_shape": 10,
+    "providers": [
+      "CoreMLExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "load_ms": 51.5,
+    "first_run_ms": 224.1,
+    "infer_ms_median": 204.78,
+    "infer_ms_p90": 208.57
+  }
+]
