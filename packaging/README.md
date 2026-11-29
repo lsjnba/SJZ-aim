@@ -1,6 +1,6 @@
 # macOS 拖拽安装包
 
-适用 Apple Silicon，包声明最低 macOS 14.4（所带 Qt 的最低版本）；仅在 M1 Pro / macOS 27.2.1 验证。
+适用 Apple Silicon，包声明最低 macOS 26.0（所带 PySide 绑定的最低版本）；仅在 M1 Pro / macOS 27.2.1 验证。
 不含模型、录像、Python虚拟环境和任何厂商提供的 EXE/Lua。
 
 ## 源码重建 / 替换动态库
@@ -14,7 +14,7 @@ python3.12 -m venv .venv
 bash packaging/build_macos.sh
 ```
 
-产物：`dist/视觉控制台.app`，`release/VisionConsole-0.2.0-macOS-arm64.dmg` 和对应 `.sha256`。
+产物：`dist/视觉控制台.app`，`release/VisionConsole-0.2.1-macOS-arm64.dmg` 和对应 `.sha256`。
 脚本生成原生几何图标、打包默认元数据与第三方许可、临时签名并验证、生成只读压缩DMG并检查校验和。
 `prepare.py` 会从固定上游标签下载缺失的许可文本；不下载执行代码。
 PyInstaller 及其 hooks 是构建依赖，不是产品功能依赖。

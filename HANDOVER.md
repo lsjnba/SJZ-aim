@@ -55,7 +55,7 @@
 - 公开滑块/档位与模型选择按游戏持久化；人工覆盖优先于模式预设。
 - 后台初始化/预热，取消后不启动输出循环；自检强制null，冻结App默认不自动启动。
 - macOS运行数据与App资源分离、内置目录/采集桥子任务分发、注册表无权重时支持重新导入恢复。
-- `release/VisionConsole-0.2.0-macOS-arm64.dmg` 支持拖入Applications；无Python外部依赖，不含权重/录像。
-- 仅ad-hoc签名，未Developer ID签名/公证；Apple Silicon，最低声明14.4，仅27.2.1本机实测。
+- `release/VisionConsole-0.2.1-macOS-arm64.dmg` 支持拖入Applications；无Python外部依赖，不含权重/录像。
+- 仅ad-hoc签名，未Developer ID签名/公证；Apple Silicon，最低声明26.0，仅27.2.1本机实测。
 - 未完成：新游戏人工标注精度/开镜/灵敏度标定、真实采集卡/MAKCU联调、Intel及旧macOS验收、Apple公证。
 - 证据原始命令/输出/退出码与回滚在项目旁的接手交付_20261128中；公开摘要见docs/audit-20261129.md。

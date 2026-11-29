@@ -1,7 +1,7 @@
-## macOS 安装包（0.2.0）
+## macOS 安装包（0.2.1）
 
-在仓库 Releases 下载 `VisionConsole-0.2.0-macOS-arm64.dmg`，打开后拖入 Applications。
-Apple Silicon / macOS 14.4+；仅本机 M1 Pro / macOS 27.2.1 实测。
+在仓库 Releases 下载 `VisionConsole-0.2.1-macOS-arm64.dmg`，打开后拖入 Applications。
+Apple Silicon / macOS 26.0+；仅本机 M1 Pro / macOS 27.2.1 实测。
 **当前是 ad-hoc 临时签名，未 Apple 公证**，网络下载可能被 Gatekeeper 拦截；不要关闭系统保护。
 不需要另装 Python。首次启动不自动运行，默认模拟/null 输出；模型和录像不随包分发。
 运行数据位于 `~/Library/Application Support/视觉控制台`，升级不覆盖配置。

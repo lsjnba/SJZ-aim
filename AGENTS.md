@@ -92,4 +92,4 @@ app_main.py      PySide6 界面（全中文）
 - frozen子任务走 `--task` 分发，不能拿App可执行文件当Python去运行源码路径。
 - 模型加载/采集预热放后台 `PipelineStarter`；准备完成前不得启动输出循环，取消启动必须清理。
 - 构建见 `packaging/README.md`。当前无Developer ID，仅ad-hoc签名，严禁声称已公证。
-- 所带Qt最低macOS14.4，仅arm64已测试；模型/录像/DMG/构建环境不进Git。
+- 所带PySide绑定最低macOS26.0，仅arm64已测试；模型/录像/DMG/构建环境不进Git。

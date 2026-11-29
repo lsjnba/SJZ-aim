@@ -5,7 +5,7 @@ import subprocess,os,json,sys,plistlib,shutil,tempfile,time,hashlib,argparse
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--dmg',type=Path,default=root/'release/VisionConsole-0.2.0-macOS-arm64.dmg')
+parser.add_argument('--dmg',type=Path,default=root/'release/VisionConsole-0.2.1-macOS-arm64.dmg')
 parser.add_argument('--model',type=Path,required=True,help='local Delta01 fixture, five classes: enemy/head/teammate/bot/downed')
 parser.add_argument('--out',type=Path,default=root/'reports/local/package_validation.json')
 args=parser.parse_args();args.out=args.out.resolve();args.out.parent.mkdir(parents=True,exist_ok=True)
@@ -21,6 +21,23 @@ try:
  run(['hdiutil','verify',dmg]);p=run(['hdiutil','attach','-readonly','-nobrowse','-plist',dmg]);doc=plistlib.loads(p.stdout.encode());mount=Path(next(x['mount-point'] for x in doc['system-entities'] if 'mount-point' in x))
  assert (mount/'Applications').is_symlink() and os.readlink(mount/'Applications')=='/Applications'
  app=scratch/'Applications/视觉控制台.app';app.parent.mkdir();run(['ditto',mount/'视觉控制台.app',app]);run(['codesign','--verify','--deep','--strict',app]);run(['hdiutil','detach',mount]);mount=None
+ # Check every native binary, not just QtCore or the main executable.
+ native=[]
+ for path in app.rglob('*'):
+  if not path.is_file() or path.is_symlink():continue
+  with path.open('rb') as stream:magic=stream.read(4)
+  if magic in [b'\xcf\xfa\xed\xfe',b'\xfe\xed\xfa\xcf',b'\xca\xfe\xba\xbe']:native.append(path)
+ import re
+ scan=subprocess.run(['otool','-arch','arm64','-l',*map(str,native)],capture_output=True,text=True,check=True)
+ versions=[];kind=None
+ for line in scan.stdout.splitlines():
+  line=line.strip()
+  if line.startswith('cmd '):kind=line[4:]
+  if (kind=='LC_BUILD_VERSION' and line.startswith('minos ')) or (kind=='LC_VERSION_MIN_MACOSX' and line.startswith('version ')):
+   value=line.split()[1];parts=tuple(map(int,value.split('.')));versions.append(parts+(0,)*(3-len(parts)))
+ declared=plistlib.loads((app/'Contents/Info.plist').read_bytes())['LSMinimumSystemVersion'];parts=tuple(map(int,declared.split('.')));minimum=parts+(0,)*(3-len(parts))
+ assert versions and max(versions)<=minimum,f'Native binary minimum {max(versions)} exceeds declared {minimum}'
+ result['compatibility']={'declared_minimum':declared,'observed_maximum':'.'.join(map(str,max(versions))),'native_files_checked':len(native)}
  binary=app/'Contents/MacOS/视觉控制台';base=[binary,'--data-dir',data]
  run(base+['--packaging-check',data/'check.json']);check=json.loads((data/'check.json').read_text());assert check['frozen'] and check['config_writable'] and all(str(app) in p for p in check['modules'].values());result['independent_runtime']=check
  config=data/'configs/config.yaml';config.write_text(config.read_text()+'\n# verification upgrade marker\n');config_hash=hashlib.sha256(config.read_bytes()).hexdigest();run(base+['--packaging-check',data/'check2.json']);assert hashlib.sha256(config.read_bytes()).hexdigest()==config_hash;result['user_config_preserved']=True

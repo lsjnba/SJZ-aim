@@ -1,4 +1,4 @@
-视觉控制台 0.2.0 · Apple Silicon · macOS 14.4 或更新
+视觉控制台 0.2.1 · Apple Silicon · macOS 26.0 或更新
 
 1. 将「视觉控制台.app」拖到「Applications」文件夹，弹出磁盘映像，再从应用程序打开。
 2. 本包为临时签名（ad-hoc），没有 Apple Developer ID 签名或公证。
