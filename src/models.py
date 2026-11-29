@@ -272,7 +272,9 @@ class Registry:
 
 
 def load(path: str | Path = "models/registry.yaml") -> Registry:
+    from .runtime import data_root
     p = Path(path)
+    if not p.is_absolute():p = data_root() / p
     if not p.exists():
         return Registry({}, p)
     return Registry(yaml.safe_load(p.read_text(encoding="utf-8")) or {}, p)

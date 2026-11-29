@@ -16,7 +16,7 @@ def main():
     assert [w.settings_tabs.tabText(i) for i in range(w.settings_tabs.count())]==expected
     assert w.aim_tabs.count()==4 and not w.findChildren(QScrollArea)
     output=ROOT/'reports/local/ui_layout';output.mkdir(parents=True,exist_ok=True)
-    w.start_pipe();w.chk_sim.setChecked(True);pipeline=w.pipe
+    w.start_pipe(background=False);w.chk_sim.setChecked(True);pipeline=w.pipe
     for _ in range(10):app.processEvents();w.on_tick();QTest.qWait(20)
     for i in range(4):
         w.settings_tabs.setCurrentIndex(i);app.processEvents();assert w.toolbar.isVisible() and w.view.isVisible() and w.pipe is pipeline

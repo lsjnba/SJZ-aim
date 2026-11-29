@@ -133,7 +133,23 @@ def import_model(file: str | Path, game_id: str, *, registry: str | Path | None 
         for row in doc['models']:
             if row.get('game_id')==game_id and row.get('sha256')==digest:
                 if row.get('archived'):raise ValueError('该模型已在归档中，未重复导入；请通过完整体检报告和重新筛选恢复')
-                return {'id':row['id'],'game_id':game_id,'status':row.get('validation_status'),'duplicate':True}
+                expected=project/row['file']
+                if expected.is_absolute() and not expected.resolve().is_relative_to((project/'models').resolve()):
+                    raise ValueError('注册表模型路径越界')
+                restored=False
+                if not expected.exists():
+                    expected.parent.mkdir(parents=True,exist_ok=True)
+                    fd,temp=tempfile.mkstemp(prefix='.restore-',dir=expected.parent);os.close(fd)
+                    try:
+                        shutil.copy2(source,temp)
+                        if file_sha256(Path(temp))!=digest:raise OSError('恢复模型校验失败')
+                        os.replace(temp,expected);restored=True
+                    finally:
+                        if os.path.exists(temp):os.unlink(temp)
+                elif file_sha256(expected)!=digest:raise ValueError('本机同名模型内容损坏，未覆盖；请先移走损坏文件')
+                row['available']=True
+                atomic_yaml(reg,doc)
+                return {'id':row['id'],'game_id':game_id,'status':row.get('validation_status'),'duplicate':True,'restored_missing_file':restored}
         entry = {'id':f'{game_id}:{digest[:12]}','rank':99,'game_id':game_id,'name':source.stem,
                  'file':destination.relative_to(project).as_posix(),'available':True,'sha256':digest,
                  'size_mb':round(source.stat().st_size/1024**2,2),'input_hw':info['input_hw'],

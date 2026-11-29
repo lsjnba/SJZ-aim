@@ -75,7 +75,7 @@ app_main.py      PySide6 界面（全中文）
 - 模型在 `models/games/<game_id>/`，录像在 `replay/<game_id>/`；两类二进制素材都不提交。
 - `tools/build_registry.py` 只重建三角洲榜单，必须保留其他游戏及手动导入模型。
 - 运行 `python -m unittest discover -s tests -v` 与 `QT_QPA_PLATFORM=offscreen python tools/ui_catalog_check.py`。
-- 8 秒旧 smoke 仍可能因 ADS 的 .75 准确率失败；不得调低通过门槛或隐瞒。
+- 2026-11-29 已修复 ADS：8 秒合成 smoke .996 / PASS，旧版 .75 的证据保留；不得调低通过门槛。
 
 ## 2026-11-29 待评测榜约定
 
@@ -85,3 +85,11 @@ app_main.py      PySide6 界面（全中文）
 - `Registry.for_game` 默认排除归档，未确认类表/解码禁止真实启动；不能跨游戏回退。
 - 逐模型日志位于 models/benchmark.local，不提交。公开结果在 models/rankings.json 和 reports/rankings/。
 - 模型包附带EXE/Lua等从未执行，后续也不要为评测运行这些文件。
+
+## macOS 冻结包约定
+
+- `src/runtime.py` 是资源与可写数据路径唯一入口，不能向App bundle写配置/日志。
+- frozen子任务走 `--task` 分发，不能拿App可执行文件当Python去运行源码路径。
+- 模型加载/采集预热放后台 `PipelineStarter`；准备完成前不得启动输出循环，取消启动必须清理。
+- 构建见 `packaging/README.md`。当前无Developer ID，仅ad-hoc签名，严禁声称已公证。
+- 所带Qt最低macOS14.4，仅arm64已测试；模型/录像/DMG/构建环境不进Git。

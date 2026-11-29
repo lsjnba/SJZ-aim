@@ -1,3 +1,12 @@
+## macOS 安装包（0.2.0）
+
+在仓库 Releases 下载 `VisionConsole-0.2.0-macOS-arm64.dmg`，打开后拖入 Applications。
+Apple Silicon / macOS 14.4+；仅本机 M1 Pro / macOS 27.2.1 实测。
+**当前是 ad-hoc 临时签名，未 Apple 公证**，网络下载可能被 Gatekeeper 拦截；不要关闭系统保护。
+不需要另装 Python。首次启动不自动运行，默认模拟/null 输出；模型和录像不随包分发。
+运行数据位于 `~/Library/Application Support/视觉控制台`，升级不覆盖配置。
+构建/独立包验收见 [packaging/README.md](packaging/README.md)，审计发现见 [docs/audit-20261129.md](docs/audit-20261129.md)。
+
 # 视觉控制台 · 多游戏模型分类
 
 采集卡 → Mac ONNX Runtime/CoreML 推理 → 可选输出设备的本地实验项目。
@@ -188,8 +197,8 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python tools/ui_catalog_check.py
 ```
 
 新增单测、真实 UI 离屏测试、基础自检和虚拟串口链路通过；真实硬件尚未联调。
-**旧 8 秒 smoke 仍因开镜判定 `zoom_acc=0.75`（门槛 >0.8）失败。** 未降低门槛；不是全套测试已绿。
-武器模式的部分强度/速度预设仍会覆盖手工调参；完整 per-game 参数方案与高级 UI 重构尚未完成。
+2026-11-29 审计后：38 项单元测试通过，8 秒合成 smoke `zoom_acc=0.996`、PASS（原版 0.750，门槛未降低）。
+手工参数及模型选择按游戏保存；已暴露参数优先于武器预设。未暴露的高级参数仍需配置文件，不代表完成所有游戏标定。
 250ms 断流阈值仅做逻辑测试，需真实采集卡标定。输出设备失联时只能尝试释放，不能保证硬件收到指令。
 
 当前说明见 `HANDOVER.md`；早期需求与交接保留在 `docs/history/`。

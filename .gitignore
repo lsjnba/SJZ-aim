@@ -64,3 +64,11 @@ datasets/**/samples.json
 models/incoming/
 models/archive/
 models/benchmark.local/
+
+# macOS packaging outputs / isolated build tools
+.build-tools/
+build/
+dist/
+release/
+packaging/generated/
+*.dmg

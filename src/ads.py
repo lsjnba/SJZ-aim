@@ -45,6 +45,7 @@ class AdsDetector:
     zoom_hint: dict = field(default_factory=lambda: {
         "scope2_after_ms": 400, "scope4_after_ms": 900})
     method: str = "hybrid"
+    force_zoom: str | None = None
     bright_thr: int = 190
     tophat_thr: int = 32     # 顶帽变换阈值：只留"细而亮"的结构，滤掉贴脸的亮墙/身体
     max_area_ratio: float = 0.45
@@ -77,7 +78,14 @@ class AdsDetector:
         if patch.ndim == 3:
             hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
             colored = ((hsv[:, :, 1] >= 90) & (hsv[:, :, 2] >= 140)).astype(np.uint8)
-            mask = np.maximum(mask, colored)
+            # Broad colored bodies/walls are not crosshairs. They used to flood the mask
+            # when the target covered the center, hiding the white ADS reticle entirely.
+            n_color, labels_color, stats_color, _ = cv2.connectedComponentsWithStats(colored, 8)
+            small = np.zeros_like(colored)
+            for color_id in range(1, n_color):
+                if 1 <= stats_color[color_id, cv2.CC_STAT_AREA] <= 120:
+                    small[labels_color == color_id] = 1
+            mask = np.maximum(mask, small)
         area = int(mask.sum())
         total = max(mask.size, 1)
         # 准星一定穿过 ROI 正中心；大厅/场景里的细亮结构不会
@@ -105,6 +113,9 @@ class AdsDetector:
         centroid_dist = 0.0
         if wsum > 0:
             centroid_dist = float(np.hypot(cxw / wsum - pcx, cyw / wsum - pcy))
+        # Component centroids collapse an annular reticle to radius zero. Measure pixels.
+        yy, xx = np.nonzero(mask)
+        if len(xx):radial = float(np.percentile(np.hypot(xx - pcx, yy - pcy), 95))
         return arms, radial, area, centroid_dist, center_ink
 
     def _vignette(self, frame: np.ndarray) -> float:
@@ -164,11 +175,11 @@ class AdsDetector:
         return prev
 
     def update(self, frame: np.ndarray, ts: float) -> ZoomState:
-        if FORCE_ZOOM:
+        if self.force_zoom:
             st = self._state
-            st.zoom = FORCE_ZOOM
-            st.ads = FORCE_ZOOM != "hip"
-            st.raw, st.conf = FORCE_ZOOM, 1.0
+            st.zoom = self.force_zoom
+            st.ads = self.force_zoom != "hip"
+            st.raw, st.conf = self.force_zoom, 1.0
             return st
         dt_ms = (ts - self._last_ts) * 1000.0 if self._last_ts else 0.0
         self._last_ts = ts
@@ -249,6 +260,8 @@ class AdsDetector:
         self._state = ZoomState()
         self._cand, self._cand_n = "hip", 0
         self._ads_since = None
+        self._no_ev = self._low_vig = 0
+        self._last_ts = 0.0
 
 
 FORCE_ZOOM: str | None = None      # 由 pipeline 从 config 注入：hip/ads/scope2/scope4
@@ -261,4 +274,5 @@ def build(cfg: dict | None = None) -> AdsDetector | None:
     return AdsDetector(roi=int(cfg.get("roi", 40)),
                        hysteresis=int(cfg.get("hysteresis", 3)),
                        zoom_hint=cfg.get("zoom_hint") or {},
-                       method=str(cfg.get("method", "hybrid")))
+                       method=str(cfg.get("method", "hybrid")),
+                       force_zoom=cfg.get("force_zoom") or None)

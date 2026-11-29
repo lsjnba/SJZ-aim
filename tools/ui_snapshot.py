@@ -28,7 +28,7 @@ def main() -> int:
     win = app_main.MainWindow(cfg)
     win.resize(1440, 900)   # 固定尺寸方便截图比对（真实启动会按屏幕自适应）
     win.show()
-    win.start_pipe()
+    win.start_pipe(background=False)
     win.chk_sim.setChecked(True)
     for _ in range(80):          # 让流水线真正跑 1.5s 左右
         app.processEvents()

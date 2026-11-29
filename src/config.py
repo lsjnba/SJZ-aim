@@ -9,6 +9,10 @@ import yaml
 
 DEFAULTS: dict[str, Any] = {
     "game": {"id": "delta_force"},
+    "user_overrides": {},
+    "game_overrides": {},
+    "game_models": {},
+    "ui": {"preview_fps": 30},
     "safety": {"stale_frame_timeout_ms": 250},
     "capture": {
         "backend": "mock", "queue_size": 1, "roi": None,
@@ -91,6 +95,10 @@ DEFAULTS: dict[str, Any] = {
 def _deep_merge(base: dict, over: dict) -> dict:
     out = copy.deepcopy(base)
     for k, v in (over or {}).items():
+        if isinstance(out.get(k), dict) and v is None:
+            continue
+        if isinstance(out.get(k), dict) and not isinstance(v, dict):
+            raise ValueError(f"配置段 {k} 必须是映射对象")
         if isinstance(v, dict) and isinstance(out.get(k), dict):
             out[k] = _deep_merge(out[k], v)
         else:
@@ -119,6 +127,15 @@ class Config(dict):
             cur = cur.setdefault(p, {})
         cur[parts[-1]] = value
 
+    def get_parameter(self, dotted: str, default=None):
+        game=self.get_path("game.id","delta_force")
+        scoped=(self.get("game_overrides") or {}).get(game,{})
+        return scoped.get(dotted,(self.get("user_overrides") or {}).get(dotted,self.get_path(dotted,default)))
+
+    def set_parameter(self, dotted: str, value) -> None:
+        game=self.get_path("game.id","delta_force")
+        self.setdefault("game_overrides",{}).setdefault(game,{})[dotted]=value
+
     def save(self, path: str | Path | None = None) -> Path:
         target = Path(path) if path else (self.path or Path("configs/config.yaml"))
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -128,12 +145,18 @@ class Config(dict):
 
 
 def load(path: str | Path = "configs/config.yaml") -> Config:
+    from .runtime import data_root
     p = Path(path)
+    if not p.is_absolute():p = data_root() / p
     raw: dict = {}
     if p.exists():
         raw = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        if not isinstance(raw, dict):raise ValueError("配置顶层必须是映射对象，原文件未修改")
     cfg = Config(_deep_merge(DEFAULTS, raw))
     cfg.path = p
+    import math
+    fps=float(cfg.get_path("ui.preview_fps",30))
+    if not math.isfinite(fps) or not 1 <= fps <= 60:raise ValueError("ui.preview_fps 必须在 1–60 之间")
     return cfg
 
 

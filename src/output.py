@@ -89,7 +89,7 @@ class SerialOutput(OutputBase):
 
     def open(self) -> None:
         import serial
-        self.ser = serial.Serial(self.port, self.baud, timeout=0.02)
+        self.ser = serial.Serial(self.port, self.baud, timeout=0.02, write_timeout=0.05)
 
     def _write(self, s: str) -> bool:
         if self.ser is None:
@@ -144,7 +144,7 @@ class MakcuOutput(OutputBase):
         tried = []
         for baud in [self.baud] + [b for b in (921600, 115200) if b != self.baud]:
             try:
-                self.ser = serial.Serial(self.port, baud, timeout=self.timeout)
+                self.ser = serial.Serial(self.port, baud, timeout=self.timeout, write_timeout=self.timeout)
                 self.baud = baud
                 tried.append(f"{baud}成功")
                 print(f"[makcu] 串口已打开 {self.port} @ {baud}"
@@ -166,7 +166,6 @@ class MakcuOutput(OutputBase):
         t0 = time.perf_counter()
         try:
             self.ser.write(line.encode())
-            self.ser.flush()
             if not self.require_ack:
                 return True, (time.perf_counter() - t0) * 1000.0
             # 必须把整行读完再返回。之前看到 "EXECUTED" 就 break，
@@ -357,6 +356,7 @@ class AimOutput:
 
     def click(self, down: bool) -> bool:
         with self._io_lock:
+            if down and self.faulted:return False
             if down == self._last_click and not self.faulted:
                 return True
             if self.backend.click(down):

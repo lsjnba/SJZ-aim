@@ -30,7 +30,7 @@ from src.ranking import format_features
 from src.pipeline import AimPipeline
 
 try:
-    from PySide6.QtCore import Qt, QTimer, QProcess
+    from PySide6.QtCore import Qt, QTimer, QProcess, QThread, Signal
     from PySide6.QtGui import QFont, QGuiApplication, QImage, QPixmap
     from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox,
                                    QFormLayout, QGroupBox, QHBoxLayout, QLabel,
@@ -42,6 +42,9 @@ try:
     QT_OK = True
 except Exception:  # pragma: no cover
     QT_OK = False
+    QMainWindow = object
+    QThread = object
+    Signal = lambda *args: None
 
 # ---------------------------------------------------------------- 中文映射
 CAPTURE_CN = {
@@ -100,6 +103,27 @@ MEASURED = {
 PENDING_NOTE = "尚未用实战素材验证，属于默认值"
 
 
+class PipelineStarter(QThread):
+    ready = Signal(object)
+    failed = Signal(str)
+    def __init__(self, cfg, sim_hold, sim_mode, parent=None):
+        super().__init__(parent)
+        import copy
+        self.cfg=copy.deepcopy(cfg);self.sim_hold=sim_hold;self.sim_mode=sim_mode
+    def run(self):
+        pipe=None
+        try:
+            pipe=AimPipeline(self.cfg)
+            if not pipe.output.open():raise RuntimeError("输出设备打开失败，保持停止")
+            pipe.keys.sim_hold=self.sim_hold;pipe.keys.sim_mode=self.sim_mode
+            pipe.prepare();self.ready.emit(pipe)
+        except Exception as exc:
+            if pipe is not None:
+                try:pipe.stop()
+                except Exception:pass
+            self.failed.emit(str(exc))
+
+
 class MainWindow(QMainWindow):
     def __init__(self, cfg, auto_start: bool = True):
         super().__init__()
@@ -109,6 +133,10 @@ class MainWindow(QMainWindow):
         self._log_tick = 0
         self._preview_age = 0.0
         self._import_process = None
+        self._starter = None
+        self._cancel_start = False
+        self._closing = False
+        self._bridge_process = None
         self.setWindowTitle("视觉控制台 · 多游戏模型库")
         self.setMinimumSize(1120, 720)
         self.setStyleSheet("""
@@ -177,7 +205,7 @@ class MainWindow(QMainWindow):
         self.btn_pause = QPushButton("暂停 / 继续")
         self.btn_emergency = QPushButton("急停")
         self.btn_emergency.setObjectName("danger")
-        self.btn_start.clicked.connect(self.start_pipe)
+        self.btn_start.clicked.connect(lambda: self.start_pipe())
         self.btn_stop.clicked.connect(self.stop_pipe)
         self.btn_pause.clicked.connect(self.toggle_pause)
         self.btn_emergency.clicked.connect(self.emergency_stop)
@@ -245,7 +273,7 @@ class MainWindow(QMainWindow):
             value_row.setSpacing(16)
             slider = QSlider(Qt.Horizontal)
             slider.setRange(0, 1000)
-            val = float(cfg.get_path(path, lo))
+            val = float(cfg.get_parameter(path, lo))
             slider.setValue(self._to_slider(val, lo, hi))
             spin = QDoubleSpinBox()
             spin.setDecimals(dp)
@@ -271,7 +299,7 @@ class MainWindow(QMainWindow):
         self.cb_profile = QComboBox()
         for key, name in PROFILE_CHOICES:
             self.cb_profile.addItem(name, key)
-        self._select_by_data(self.cb_profile, cfg.get_path("humanize.profile", "conservative"))
+        self._select_by_data(self.cb_profile, cfg.get_parameter("humanize.profile", "conservative"))
         self.cb_profile.currentIndexChanged.connect(self.apply_profile)
         self.lbl_profile = QLabel()
         self.lbl_profile.setWordWrap(True)
@@ -348,6 +376,13 @@ class MainWindow(QMainWindow):
         self.btn_perm = QPushButton("检查采集卡与权限")
         self.btn_perm.clicked.connect(self.check_capture)
         capture_form.addRow(self.btn_perm)
+        bridge_actions=QHBoxLayout()
+        self.btn_bridge=QPushButton("启动采集桥")
+        self.btn_bridge.clicked.connect(self.start_capture_bridge)
+        self.btn_bridge_stop=QPushButton("停止采集桥")
+        self.btn_bridge_stop.clicked.connect(self.stop_capture_bridge)
+        bridge_actions.addWidget(self.btn_bridge);bridge_actions.addWidget(self.btn_bridge_stop)
+        capture_form.addRow(bridge_actions)
         device_layout.addWidget(capture_box)
         input_box = QGroupBox("输入与输出总开关")
         input_layout = QVBoxLayout(input_box)
@@ -404,7 +439,7 @@ class MainWindow(QMainWindow):
         self._update_profile_label()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.on_tick)
-        self.timer.start(16)
+        self.timer.start(max(16, int(1000 / float(cfg.get_path("ui.preview_fps", 30)))))
         if auto_start:
             QTimer.singleShot(300, self.start_pipe)
 
@@ -440,43 +475,14 @@ class MainWindow(QMainWindow):
         self._apply(path, val)
 
     def _apply(self, path: str, val: float) -> None:
-        self.cfg.set_path(path, val)
+        self.cfg.set_parameter(path, val)
         if path in self.sliders:
             sl, _spin = self.sliders[path]
             row = next(row for row in SLIDERS if row[1] == path)
             sl.blockSignals(True)
             sl.setValue(self._to_slider(val, row[2], row[3]))
             sl.blockSignals(False)
-        p = self.pipe
-        if p is None:
-            return
-        try:
-            if path == "detect.onnx.conf":
-                p.detector.conf = float(val)
-            elif path == "aim.fov_px":
-                p.selector.fov_px = float(val)
-            elif path == "aim.deadzone_px":
-                p.selector.deadzone = float(val)
-                p.humanizer.dz_exit = float(val)
-            elif path == "aim.stickiness_px":
-                p.selector.stickiness = float(val)
-            elif path == "humanize.max_step_hip":
-                p.humanizer.max_step["hip"] = float(val)
-            elif path == "humanize.max_step_ads":
-                p.humanizer.max_step["ads"] = float(val)
-            elif path == "humanize.ease_hip":
-                p.humanizer.ease["hip"] = float(val)
-            elif path == "humanize.ease_ads":
-                p.humanizer.ease["ads"] = float(val)
-            elif path == "humanize.reaction_mu":
-                p.humanizer.mu = float(val)
-            elif path == "aim.part.aim_y_ratio_body":
-                p.selector.aim_y_ratio_body = float(val)
-            elif path in ("aim.sens.dpi", "aim.sens.cm360_hip"):
-                p.sens.dpi = float(self.cfg.get_path("aim.sens.dpi", 800))
-                p.sens.cm360 = float(self.cfg.get_path("aim.sens.cm360_hip", 26.9))
-        except Exception:
-            pass
+        if self.pipe is not None:self.pipe.set_parameter(path,val)
 
     # ------------------------------------------------------------ 档位
     def _update_profile_label(self) -> None:
@@ -491,7 +497,7 @@ class MainWindow(QMainWindow):
 
     def apply_profile(self) -> None:
         key = self.cb_profile.currentData()
-        self.cfg.set_path("humanize.profile", key)
+        self.cfg.set_parameter("humanize.profile", key)
         if self.pipe is not None:
             self.pipe.set_profile(key)
         self._update_profile_label()
@@ -499,14 +505,15 @@ class MainWindow(QMainWindow):
 
     def apply_zoom_force(self) -> None:
         val = self.cb_zoom.currentData() or None
-        ads_mod.FORCE_ZOOM = val
+        if self.pipe is not None and self.pipe.ads is not None:
+            self.pipe.ads.force_zoom = val
         self.cfg.set_path("ads.force_zoom", val)
         self.status.setText(f"开镜档位：{self.cb_zoom.currentText()}")
 
     # ------------------------------------------------------------ 游戏分类 / 模型导入
     def refresh_models(self) -> None:
         game_id = self.cb_game.currentData() or "delta_force"
-        current = str(self.cfg.get_path("detect.model_id", "") or "")
+        current = str((self.cfg.get("game_models") or {}).get(game_id, self.cfg.get_path("detect.model_id", "")) or "")
         self.cb_model.blockSignals(True)
         self.cb_model.clear()
         models = self.registry.for_game(game_id)
@@ -535,6 +542,15 @@ class MainWindow(QMainWindow):
         self.cfg.set_path("detect.model_id", model.id if model else "")
         # A previous game's path must never become an implicit fallback for a new game.
         self.cfg.set_path("detect.onnx.path", model.file if model else "")
+        for name,path,lo,hi,step,dp,tip in SLIDERS:
+            value=float(self.cfg.get_parameter(path,lo));slider,spin=self.sliders[path]
+            slider.blockSignals(True);spin.blockSignals(True)
+            slider.setValue(self._to_slider(value,lo,hi));spin.setValue(value)
+            slider.blockSignals(False);spin.blockSignals(False)
+        self.cb_profile.blockSignals(True)
+        self._select_by_data(self.cb_profile,self.cfg.get_parameter("humanize.profile","conservative"))
+        self.cb_profile.blockSignals(False)
+        self._update_profile_label()
         self.show_model()
         self.view.setText("已切换游戏，输出已停止。选择并应用模型后再启动。")
         self.status.setText("游戏切换已停止运行；新分类没有模型时可使用模拟检测预览。")
@@ -543,11 +559,13 @@ class MainWindow(QMainWindow):
         model = self.current_model()
         self.cfg.set_path("game.id", self.cb_game.currentData())
         self.cfg.set_path("detect.model_id", model.id if model else "")
+        self.cfg.setdefault("game_models",{})[self.cb_game.currentData()]=model.id if model else ""
         path = self.cfg.save()
         self.status.setText(f"已保存配置：{path}")
 
     def toggle_trigger(self, checked: bool) -> None:
         self.cfg.set_path("trigger.enable", checked)
+        if self.pipe is not None:self.pipe.cfg.set_path("trigger.enable",checked)
         if self.pipe is not None and not checked:
             self.pipe._firing = False
             self.pipe._settle = 0
@@ -555,6 +573,7 @@ class MainWindow(QMainWindow):
 
     def toggle_recoil(self, checked: bool) -> None:
         self.cfg.set_path("recoil.enable", checked)
+        if self.pipe is not None:self.pipe.cfg.set_path("recoil.enable",checked)
 
     def change_sim_mode(self) -> None:
         if self.pipe is not None:
@@ -615,9 +634,10 @@ class MainWindow(QMainWindow):
             self.start_model_import(filename)
 
     def start_model_import(self, filename: str) -> None:
-        if self._import_process is not None:
+        if self._import_process is not None or self._starter is not None:
+            self.status.setText("正在加载或导入，请稍候")
             return
-        self.stop_pipe()
+        if not self.stop_pipe():return
         process = QProcess(self)
         self._import_process = process
         self.btn_import.setEnabled(False)
@@ -626,9 +646,11 @@ class MainWindow(QMainWindow):
         process.setWorkingDirectory(str(ROOT))
         process.finished.connect(self.finish_model_import)
         process.errorOccurred.connect(self.import_process_error)
-        process.start(sys.executable, [str(ROOT / "tools/model_catalog.py"),
+        from src.runtime import task_command
+        program, arguments = task_command("model-catalog", [
             "--registry", str(Path(self.cfg.get_path("detect.registry", "models/registry.yaml")).resolve()),
             "import", "--game", self.cb_game.currentData(), "--file", filename])
+        process.start(program, arguments)
 
     def import_process_error(self, error) -> None:
         if error == QProcess.ProcessError.FailedToStart:
@@ -763,6 +785,7 @@ class MainWindow(QMainWindow):
             return
         self.cfg.set_path("game.id", self.cb_game.currentData())
         self.cfg.set_path("detect.model_id", m.id)
+        self.cfg.setdefault("game_models",{})[m.game_id]=m.id
         self.cfg.set_path("detect.backend", "onnx")
         self._select_by_data(self.cb_detect, "onnx")
         self.status.setText(f"已选用：第{m.rank}名 {m.name}")
@@ -775,7 +798,7 @@ class MainWindow(QMainWindow):
             return
         import yaml as _yaml
         from pathlib import Path as _P
-        out = _P("configs") / f"model_{m.id.replace(':', '_')}.yaml"
+        out = ROOT / "configs" / f"model_{m.id.replace(':', '_')}.yaml"
         out.parent.mkdir(exist_ok=True)
         out.write_text(_yaml.safe_dump(
             {"game": {"id": m.game_id},
@@ -800,8 +823,11 @@ class MainWindow(QMainWindow):
                 "\n\n正确的用法是双击「启动全部.command」——采集跑在终端里，那里有权限。")
 
     # ------------------------------------------------------------ 运行
-    def start_pipe(self) -> None:
-        self.stop_pipe()
+    def start_pipe(self, background: bool = True) -> None:
+        if self._starter is not None or self._import_process is not None:
+            self.status.setText("正在加载或导入，请等待当前任务完成")
+            return
+        if not self.stop_pipe():return
         cap_key = self.cb_capture.currentData()
         det_key = self.cb_detect.currentData()
         self.cfg.set_path("capture.backend", cap_key)
@@ -815,25 +841,84 @@ class MainWindow(QMainWindow):
                 self.view.setText("当前游戏没有可用模型，请先导入并确认类别映射；也可手动选择模拟检测。")
                 return
             self.cfg.set_path("detect.model_id", model.id)
-        try:
-            self.pipe = AimPipeline(self.cfg)
-            if not self.pipe.output.open():
-                raise RuntimeError("输出设备打开失败，已保持停止；请检查端口或改为观察模式")
-            self.pipe.keys.sim_hold = self.chk_sim.isChecked()
-            self.pipe.keys.sim_mode = self.cb_sim_mode.currentData() or "rifle"
-            self.pipe.start()
-            self.view.setText("运行中…")
-            print(f"[app] 已启动 游戏={self.cb_game.currentData()} 画面={cap_key} 检测={det_key}", flush=True)
-        except Exception as exc:
-            self.stop_pipe()
-            self.view.setText(f"启动失败，输出已停止：{exc}。需要模拟画面时请手动选择，不自动回退。")
-
-    def stop_pipe(self) -> None:
-        if self.pipe is not None:
+        if not background:
             try:
-                self.pipe.stop()
-            finally:
-                self.pipe = None
+                pipe=AimPipeline(self.cfg)
+                self.pipe=pipe
+                if not pipe.output.open():raise RuntimeError("输出设备打开失败")
+                pipe.keys.sim_hold=self.chk_sim.isChecked()
+                pipe.keys.sim_mode=self.cb_sim_mode.currentData() or "rifle"
+                pipe.start();self.view.setText("运行中…")
+            except Exception as exc:
+                self.stop_pipe();self.view.setText(f"启动失败，输出已停止：{exc}")
+            return
+        self._cancel_start=False
+        self.btn_start.setEnabled(False);self.cb_game.setEnabled(False)
+        self.view.setText("正在后台加载模型和采集…界面可继续操作，停止可取消启动。")
+        self._starter=PipelineStarter(self.cfg,self.chk_sim.isChecked(),self.cb_sim_mode.currentData() or "rifle",self)
+        self._starter.ready.connect(self._pipeline_ready)
+        self._starter.failed.connect(self._pipeline_failed)
+        self._starter.finished.connect(self._pipeline_start_finished)
+        self._starter.start()
+
+    def _pipeline_ready(self, pipe):
+        if self._cancel_start or self._closing:
+            pipe.stop();self.view.setText("启动已取消，输出保持停止")
+        else:
+            self.pipe=pipe
+            try:pipe.start();self.view.setText("运行中…")
+            except Exception as exc:
+                self.stop_pipe();self.view.setText(f"启动失败，输出已停止：{exc}")
+
+    def _pipeline_failed(self, message):
+        self.view.setText(f"启动失败，输出已停止：{message}")
+
+    def _pipeline_start_finished(self):
+        thread=self._starter;self._starter=None
+        self.btn_start.setEnabled(True)
+        self.cb_game.setEnabled(self._import_process is None)
+        if thread is not None:thread.deleteLater()
+        if self._closing:QTimer.singleShot(0,self.close)
+
+    def stop_pipe(self) -> bool:
+        if self._starter is not None:self._cancel_start=True
+        if self.pipe is not None:
+            try:self.pipe.stop()
+            except Exception as exc:
+                self.status.setText(f"正在安全停止：{exc}")
+                return False
+            self.pipe=None
+        return True
+
+    def start_capture_bridge(self):
+        if self._bridge_process is not None:return
+        from src.runtime import task_command
+        bridge=self.cfg.get("capture",{}).get("bridge",{})
+        program,args=task_command("capture-server",["--source","uvc","--index","auto","--fps","120","--transport","shm",
+            "--socket",str(bridge.get("socket","/tmp/dfaim_capture.sock")),"--shm",str(bridge.get("shm_path","/tmp/dfaim_frame.shm"))])
+        process=QProcess(self);self._bridge_process=process
+        process.setWorkingDirectory(str(ROOT));process.setProcessChannelMode(QProcess.MergedChannels)
+        self._bridge_log=(ROOT/"logs/capture-bridge.log");self._bridge_log.parent.mkdir(exist_ok=True)
+        process.readyReadStandardOutput.connect(self._capture_bridge_log)
+        process.finished.connect(self._capture_bridge_finished)
+        process.errorOccurred.connect(lambda error:self._capture_bridge_finished() if error==QProcess.ProcessError.FailedToStart else None)
+        process.start(program,args);self.status.setText("采集桥启动中；如系统请求相机权限，请自行选择是否授权。")
+
+    def _capture_bridge_log(self):
+        if self._bridge_process is None:return
+        text=bytes(self._bridge_process.readAllStandardOutput()).decode("utf-8",errors="replace")
+        with self._bridge_log.open("a") as stream:stream.write(text)
+        if "shm ready" in text:self.status.setText("采集桥已就绪；选择采集桥来源后手动启动。")
+
+    def _capture_bridge_finished(self,*args):
+        process=self._bridge_process;self._bridge_process=None
+        if process is not None:process.deleteLater()
+        self.status.setText("采集桥已退出，详情见日志；不会自动改用模拟画面。")
+
+    def stop_capture_bridge(self):
+        if self._bridge_process is not None:
+            process=self._bridge_process;process.terminate()
+            QTimer.singleShot(1000,lambda:process.kill() if self._bridge_process is process else None)
 
     def toggle_pause(self) -> None:
         if self.pipe:
@@ -844,16 +929,23 @@ class MainWindow(QMainWindow):
         if self.pipe is None:
             return
         self.pipe.keys.sim_hold = self.chk_sim.isChecked()
-        snap = self.pipe.snapshot()
-        res = self.pipe.result
+        res = self.pipe.read_result()
+        snap = self.pipe.snapshot(res)
+        for path,value in snap.get("effective_parameters",{}).items():
+            if path not in self.sliders:continue
+            slider,spin=self.sliders[path]
+            if slider.isSliderDown() or spin.hasFocus():continue
+            row=next(row for row in SLIDERS if row[1]==path)
+            slider.blockSignals(True);spin.blockSignals(True)
+            slider.setValue(self._to_slider(value,row[2],row[3]));spin.setValue(value)
+            slider.blockSignals(False);spin.blockSignals(False)
+        self.cb_profile.blockSignals(True)
+        self._select_by_data(self.cb_profile,snap.get("profile"))
+        self.cb_profile.blockSignals(False)
 
-        frame = None
-        try:
-            frame = self.pipe.capture.read()
-        except Exception:
-            frame = None
-        src = frame.image if frame is not None else res.frame
-        ts = frame.ts if frame is not None else res.ts
+        # Display the exact inference frame paired with the frozen detection/tracking result.
+        src = res.frame
+        ts = res.ts
         if src is not None:
             self._preview_age = (time.perf_counter() - ts) * 1000.0
             tw = max(self.view.width(), 320)
@@ -865,7 +957,7 @@ class MainWindow(QMainWindow):
                                  interpolation=cv2.INTER_LINEAR)
             hud = dict(res.hud)
             hud["profile"] = self.cb_profile.currentText()
-            img = overlay.draw_debug(src, res.tracks, res.aim, self.pipe._zoom_state,
+            img = overlay.draw_debug(src, res.tracks, res.aim, res.zoom_state or self.pipe._zoom_state,
                                      hud, self.cfg,
                                      names=getattr(self.pipe, "class_names", None),
                                      labels=getattr(self.pipe, "class_labels", None),
@@ -948,15 +1040,26 @@ class MainWindow(QMainWindow):
                   f"档位={snap['profile']}", flush=True)
 
     def closeEvent(self, ev) -> None:  # noqa: N802
+        if self._starter is not None:
+            self._closing=True;self._cancel_start=True
+            self.status.setText("加载正在取消，完成安全清理后关闭")
+            ev.ignore();return
         if self._import_process is not None:
             self.status.setText("模型导入正在写入，请等待完成后关闭")
             ev.ignore()
             return
-        self.stop_pipe()
+        if not self.stop_pipe():ev.ignore();return
+        if self._bridge_process is not None:
+            process=self._bridge_process;process.terminate()
+            if not process.waitForFinished(1500):process.kill();process.waitForFinished(500)
         super().closeEvent(ev)
 
 
 def selftest(cfg, seconds: float) -> int:
+    # A self-test must never send synthetic targets to a real output device.
+    import copy
+    cfg=copy.deepcopy(cfg)
+    for key,value in [("output.backend","null"),("hotkey.backend","none"),("trigger.enable",False),("recoil.enable",False)]:cfg.set_path(key,value)
     # 自检用固定场景，避免"目标刚好不在视野内"导致结果随机
     if str(cfg.get_path("capture.backend")) == "mock":
         cfg.set_path("capture.mock.spawn_near_center", True)
@@ -1010,7 +1113,7 @@ def main() -> int:
         return 2
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
-    win = MainWindow(cfg)
+    win = MainWindow(cfg, auto_start=not getattr(sys, "frozen", False))
     win.show()
     return app.exec()
 

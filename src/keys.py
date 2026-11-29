@@ -2,7 +2,7 @@
 
 三种实现，自动降级：
   * pynput   —— 跨平台键盘监听，需要 macOS 辅助功能权限
-  * quartz   —— CGEventSourceKeyState 轮询，不装 pynput 也能用（需 pyobjc-framework-Quartz）
+  * quartz   —— CGEventSourceKeyState 轮询，不装 pynput 也能用（ctypes 调用系统 CoreGraphics，不需 pyobjc）
   * none     —— 只能用界面上的"模拟按住"开关
 
 注意：这两个都不是硬性依赖，六个基础包里没有它们。装上就能用真键。
@@ -78,18 +78,15 @@ class QuartzKeys(KeyProvider):
     name = "quartz"
 
     def __init__(self) -> None:
-        import Quartz  # type: ignore
-        self._q = Quartz
-        self._state = Quartz.kCGEventSourceStateHIDSystemState
-
-    def pressed(self, key: str) -> bool:
-        code = MAC_KEYCODES.get(key.lower())
-        if code is None:
-            return False
-        return bool(self._q.CGEventSourceKeyState(self._state, code))
-
-    def close(self) -> None:
-        pass
+        import ctypes
+        self._q=ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+        self._q.CGEventSourceKeyState.argtypes=[ctypes.c_int,ctypes.c_uint16]
+        self._q.CGEventSourceKeyState.restype=ctypes.c_bool
+        self._state=1  # kCGEventSourceStateHIDSystemState
+    def pressed(self,key:str) -> bool:
+        code=MAC_KEYCODES.get(key.lower())
+        return False if code is None else bool(self._q.CGEventSourceKeyState(self._state,code))
+    def close(self) -> None:pass
 
 
 def build(cfg: dict | None = None) -> KeyProvider:

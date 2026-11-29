@@ -8,6 +8,8 @@
 from __future__ import annotations
 
 import threading
+import copy
+import queue
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -44,11 +46,18 @@ class StepResult:
     armed: bool = False
     state: str = "idle"
     hud: dict = field(default_factory=dict)
+    zoom_state: Any = None
 
 
 class AimPipeline:
     def __init__(self, cfg: dict):
+        cfg = copy.deepcopy(cfg)
         self.cfg = cfg
+        self._parameter_queue = queue.SimpleQueue()
+        initial_overrides = dict(cfg.get("user_overrides") or {})
+        initial_overrides.update((cfg.get("game_overrides") or {}).get(cfg.get_path("game.id","delta_force"),{}))
+        self._overrides = {}
+        for path,value in initial_overrides.items():self.set_parameter(path,value)
         cap_cfg = cfg.get("capture") or {}
         self.capture = cap_mod.build(cap_cfg)
         shape = (getattr(self.capture, "height", 1080), getattr(self.capture, "width", 1920))
@@ -66,8 +75,6 @@ class AimPipeline:
         self.class_labels = ({row.id: row.role_cn for row in self.model.table_rows()}
                              if self.model else {})
         self.ads = ads_mod.build(cfg.get("ads"))
-        forced = (cfg.get("ads") or {}).get("force_zoom")
-        ads_mod.FORCE_ZOOM = str(forced) if forced else None
         tr = cfg.get("tracker") or {}
         self.tracker = IouTracker(float(tr.get("iou_threshold", 0.3)),
                                   int(tr.get("max_age", 4)), int(tr.get("min_hits", 2)))
@@ -113,15 +120,22 @@ class AimPipeline:
         self._shot_i = 0
         self._burst_left = 0
         self._burst_rest_until = 0.0
+        self._recoil_token = None
+        self._settle_since = None
         self.steps = 0
+        self._prepared = False
+        self._apply_pending_parameters()
 
     # ------------------------------------------------------------------ #
-    def start(self) -> None:
+    def prepare(self) -> None:
+        """May block: run capture/model initialization on the loader thread, without output loops."""
+        if self._prepared:return
         self.capture.start()
-        try:
-            self.detector.warmup(int((self.cfg.get("detect") or {}).get("onnx", {}).get("warmup", 3)))
-        except Exception:
-            pass
+        self.detector.warmup(int((self.cfg.get("detect") or {}).get("onnx", {}).get("warmup", 3)))
+        self._prepared = True
+
+    def start(self) -> None:
+        self.prepare()
         self._stop.clear()
         self._fault = ""
         self._last_frame_seen = time.perf_counter()
@@ -145,11 +159,53 @@ class AimPipeline:
         self.output.click(False)
         self.output.close()
         self.capture.stop()
+        self._prepared = False
         self.keys.provider.close()
 
     def set_profile(self, name: str) -> None:
         """切换行为档位（保守/均衡/激进）。"""
-        self.humanizer.apply_profile(name)
+        self.set_parameter("humanize.profile", name)
+
+    def set_parameter(self, path: str, value) -> None:
+        limits = {"detect.onnx.conf":(.05,.9), "aim.fov_px":(60,700),
+                  "aim.deadzone_px":(0,12), "aim.stickiness_px":(0,200),
+                  "humanize.max_step_hip":(4,80), "humanize.max_step_ads":(4,120),
+                  "humanize.ease_hip":(.05,1), "humanize.ease_ads":(.05,1),
+                  "humanize.reaction_mu":(.05,.6), "aim.part.aim_y_ratio_body":(0,.9),
+                  "aim.sens.dpi":(400,6400), "aim.sens.cm360_hip":(8,80)}
+        if path == "humanize.profile":
+            if value not in hum_mod.PROFILES:raise ValueError("未知行为档位")
+        elif path not in limits or not np.isfinite(float(value)) or not limits[path][0] <= float(value) <= limits[path][1]:
+            raise ValueError(f"无效参数：{path}")
+        self._parameter_queue.put((path,value))
+
+    def _apply_pending_parameters(self) -> None:
+        while True:
+            try:path,value=self._parameter_queue.get_nowait()
+            except queue.Empty:break
+            self._overrides[path]=value
+            self.cfg.set_path(path,value)
+        self.apply_user_overrides()
+
+    def apply_user_overrides(self) -> None:
+        values=self._overrides
+        if "humanize.profile" in values:self.humanizer.apply_profile(values["humanize.profile"])
+        for path,value in values.items():
+            if path == "humanize.profile":continue
+            value=float(value)
+            if path == "detect.onnx.conf":self.detector.conf=value
+            elif path == "aim.fov_px":self.selector.fov_px=value
+            elif path == "aim.deadzone_px":
+                self.selector.deadzone=value;self.humanizer.dz_exit=value
+                self.humanizer.dz_enter=max(self.humanizer.dz_enter,value+1)
+            elif path == "aim.stickiness_px":self.selector.stickiness=value
+            elif path.startswith("humanize.max_step_"):self.humanizer.max_step[path.rsplit("_",1)[1]]=value
+            elif path.startswith("humanize.ease_"):self.humanizer.ease[path.rsplit("_",1)[1]]=value
+            elif path == "humanize.reaction_mu":self.humanizer.mu=value
+            elif path == "aim.part.aim_y_ratio_body":
+                self.selector.aim_y_ratio_body=value;self.selector.part_mode="body"
+            elif path == "aim.sens.dpi":self.sens.dpi=value
+            elif path == "aim.sens.cm360_hip":self.sens.cm360=value
 
     def pause(self, flag: bool | None = None) -> bool:
         self.keys.paused = (not self.keys.paused) if flag is None else bool(flag)
@@ -161,6 +217,7 @@ class AimPipeline:
             self._firing = False
             self._settle = 0
             self._burst_left = 0
+            self._settle_since = None
             self.output.click(False)
             self.output.acc.reset()
 
@@ -191,6 +248,9 @@ class AimPipeline:
             self._last_frame_seen = time.perf_counter()
             try:
                 res = self.step(frame.image, frame.ts)
+                # Publish immutable UI geometry; tracker objects mutate on the next frame.
+                res.tracks = copy.deepcopy(res.tracks)
+                res.aim = copy.deepcopy(res.aim)
                 with self._lock:
                     self.result = res
             except Exception as e:  # 单帧异常不该把整条流水线带走
@@ -202,7 +262,12 @@ class AimPipeline:
 
     # ------------------------------------------------------------------ #
     def step(self, image: np.ndarray, ts: float | None = None) -> StepResult:
-        ts = ts or time.perf_counter()
+        ts = time.perf_counter() if ts is None else ts
+        if image.shape[:2] != self.shape:
+            self.shape = image.shape[:2]
+            self.sens.width = float(self.shape[1])
+            self.selector.current_id = None
+        self._apply_pending_parameters()
         self.steps += 1
         if self._watchdog_thread is None or not self._watchdog_thread.is_alive():
             self.keys.poll()
@@ -276,7 +341,8 @@ class AimPipeline:
 
         res = StepResult(frame=img, ts=ts, zoom=zoom, ads=zs.ads, dets=dets,
                          tracks=tracks, aim=aim, cmd=cmd, counts=counts,
-                         firing=self._firing, armed=armed, state=cmd.state)
+                         firing=self._firing, armed=armed, state=cmd.state,
+                         zoom_state=copy.deepcopy(zs))
         res.hud = {
             "latency": self.latency.snapshot(),
             "state": cmd.state,
@@ -296,6 +362,7 @@ class AimPipeline:
             cfg = {**cfg, "enable": False}
         if not armed or not cfg.get("enable", False) or aim is None:
             self._settle = 0
+            self._settle_since = None
             if self._firing:
                 self._firing = False
                 self.output.click(False)
@@ -304,8 +371,15 @@ class AimPipeline:
         tol = float(cfg.get("err_tolerance_px", 9))
         if aim.dist_px <= radius and aim.err_px <= tol:
             self._settle += 1
+            if self._settle_since is None:self._settle_since=ts
         else:
             self._settle = 0
+            self._settle_since = None
+            if self._firing:self.output.click(False)
+            self._firing = False
+            return False
+        if not self._firing and ts-self._settle_since < float(cfg.get("first_shot_ms",40))/1000:
+            return False
         if self._settle < int(cfg.get("settle_frames", 2)):
             return self._firing
         if ts < self._burst_rest_until:
@@ -354,22 +428,37 @@ class AimPipeline:
         pattern = cfg.get("pattern") or []
         if not pattern:
             return counts
+        token = (self._last_shot, self._shot_i)
+        if token == self._recoil_token:return counts
+        self._recoil_token = token
         sx, sy = pattern[min(self._shot_i, len(pattern) - 1)][:2]
         dx, dy = self.output.move_px(float(sx), float(sy), zoom)
         return counts[0] + dx, counts[1] + dy
 
     # ------------------------------------------------------------------ #
-    def snapshot(self) -> dict:
+    def read_result(self):
+        with self._lock:return self.result
+
+    def snapshot(self, result=None) -> dict:
         with self._lock:
-            r = self.result
-        lat = self.latency.snapshot()
+            r = self.result if result is None else result
+        lat = r.hud.get("latency") or self.latency.snapshot()
+        zs = r.zoom_state or self._zoom_state
         return {
             "steps": self.steps,
+            "effective_parameters": {
+                "detect.onnx.conf":float(getattr(self.detector,"conf",self.dcfg.get("onnx",{}).get("conf",.3))),
+                "aim.fov_px":self.selector.fov_px,"aim.deadzone_px":self.humanizer.dz_exit,
+                "aim.stickiness_px":self.selector.stickiness,
+                "humanize.max_step_hip":self.humanizer.max_step["hip"],"humanize.max_step_ads":self.humanizer.max_step["ads"],
+                "humanize.ease_hip":self.humanizer.ease["hip"],"humanize.ease_ads":self.humanizer.ease["ads"],
+                "humanize.reaction_mu":self.humanizer.mu,"aim.part.aim_y_ratio_body":self.selector.aim_y_ratio_body,
+                "aim.sens.dpi":self.sens.dpi,"aim.sens.cm360_hip":self.sens.cm360},
             "fault": self._fault,
             "game_id": self.cfg.get_path("game.id", "delta_force"),
-            "zoom": self._zoom_state.zoom,
-            "ads": self._zoom_state.ads,
-            "ads_conf": self._zoom_state.conf,
+            "zoom": zs.zoom,
+            "ads": zs.ads,
+            "ads_conf": zs.conf,
             "state": r.state,
             "armed": r.armed,
             "paused": self.keys.paused,
@@ -381,7 +470,7 @@ class AimPipeline:
             "counts": r.counts,
             "firing": r.firing,
             "latency": lat,
-            "cpp": round(self.sens.counts_per_px(self._zoom_state.zoom), 3),
+            "cpp": round(self.sens.counts_per_px(zs.zoom), 3),
             "sens_table": self.sens.table(),
             "output_stats": vars(self.output.stats),
             "mode": self.mode,

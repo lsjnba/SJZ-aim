@@ -75,6 +75,7 @@ def apply_live(pipe, name: str) -> bool:
     m = MODES.get(name)
     if not m:
         return False
+    pipe.humanizer.apply_profile(str(m["profile"]))
     pipe.selector.fov_px = float(m["fov_px"])
     pipe.selector.deadzone = float(m["dz_exit"])
     pipe.selector.stickiness = float(m["stickiness_px"])
@@ -106,6 +107,7 @@ def apply_live(pipe, name: str) -> bool:
     pipe.humanizer.profile = str(m["profile"])   # 仅用于界面显示当前档位
     pipe.mode_cfg = m
     pipe.mode = name
+    if hasattr(pipe, "apply_user_overrides"):pipe.apply_user_overrides()
     return True
 
 

@@ -36,7 +36,7 @@ class ShmWriter:
         self.w, self.h, self.stride = w, h, stride
         if self.path.exists():
             self.path.unlink()
-        self.fd = os.open(str(self.path), os.O_CREAT | os.O_RDWR, 0o666)
+        self.fd = os.open(str(self.path), os.O_CREAT | os.O_RDWR, 0o600)
         os.ftruncate(self.fd, size)
         self.mm = mmap.mmap(self.fd, size)
         # 直接对 mmap 建 numpy 视图：写入只做一次 memcpy（tobytes 会多拷一遍 6MB）
@@ -44,7 +44,7 @@ class ShmWriter:
         self.seq = 0
         self.idx = 0
         self.mm[0:HDR.size] = HDR.pack(MAGIC, 0, 0, w, h, stride, 0, 0)
-        os.chmod(self.path, 0o666)
+        os.chmod(self.path, 0o600)
 
     def write(self, img: np.ndarray, ts_ns: int) -> None:
         h, w = img.shape[:2]

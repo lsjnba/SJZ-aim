@@ -1,0 +1,14 @@
+视觉控制台 0.2.0 · Apple Silicon · macOS 14.4 或更新
+
+1. 将「视觉控制台.app」拖到「Applications」文件夹，弹出磁盘映像，再从应用程序打开。
+2. 本包为临时签名（ad-hoc），没有 Apple Developer ID 签名或公证。
+   从网络下载后可能被 Gatekeeper 拦截。只在确认来源可信后，按系统安全提示处理；不要关闭系统安全保护。
+3. 首次启动不自动运行，默认模拟采集/模拟检测/null 输出，扳机和后坐力关闭。
+4. 不含模型和录像。在「模型管理」选择游戏、导入 ONNX、确认完整类别及解码顺序后再选择真实检测。
+5. 数据位于 ~/Library/Application Support/视觉控制台/，升级替换 App 不覆盖配置。
+   原源码项目内模型/配置不会自动搬走；需要时手动导入对应文件。
+6. 「设备与输入」可手动启动/停止内置采集桥。相机/输入监控权限按需由用户在系统设置授予。
+7. 真正 precision/recall 和综合强度仍待人工标注；候选排名不是实战精度排名。
+8. 仅已在 M1 Pro / macOS 27.2.1 本机验证；Intel、旧系统和真实 MAKCU/采集卡联调未覆盖。
+9. 源码及构建步骤：https://github.com/lsjnba/SJZ-aim
+   许可见「第三方许可」及 App 内 Contents/Resources/default_resources/licenses。

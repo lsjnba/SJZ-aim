@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import time
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
@@ -181,6 +182,8 @@ class OnnxDetector(DetectorBase):
         providers = [p for p in (cfg.get("providers") or ["CPUExecutionProvider"])]
         avail = ort.get_available_providers()
         use = [p for p in providers if p in avail] or ["CPUExecutionProvider"]
+        if sys.platform == "darwin" and "CoreMLExecutionProvider" not in use:
+            raise RuntimeError("CoreML 不可用，已阻止静默回退 CPU；请安装包含 CoreML 的 onnxruntime")
         self.providers_used = use
         kw = {}
         if "CoreMLExecutionProvider" in use and self.coreml_option not in ("", "default"):
@@ -194,6 +197,8 @@ class OnnxDetector(DetectorBase):
                                           for p in use]
         self.sess = ort.InferenceSession(str(self.path), sess_options=so,
                                          providers=use, **kw)
+        if sys.platform == "darwin" and "CoreMLExecutionProvider" not in self.sess.get_providers():
+            raise RuntimeError("ONNX 会话已退回 CPU，已停止；请检查 CoreML 运行库")
         inp = self.sess.get_inputs()[0]
         self.input_name = inp.name
         self.input_shape = inp.shape
@@ -216,14 +221,14 @@ class OnnxDetector(DetectorBase):
         ih, iw = getattr(self, "input_hw", (self.size, self.size))
         s = max(ih, iw)
         if self.letterbox:
-            r = min(s / w, s / h)
+            r = min(iw / w, ih / h)
             nw, nh = int(round(w * r)), int(round(h * r))
             resized = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_LINEAR)
             canvas = np.full((ih, iw, 3), 114, np.uint8)
-            dx, dy = (s - nw) // 2, (s - nh) // 2
+            dx, dy = (iw - nw) // 2, (ih - nh) // 2
             canvas[dy:dy + nh, dx:dx + nw] = resized
         else:
-            r = iw / w
+            r = (iw / w, ih / h)
             dx = dy = 0
             canvas = cv2.resize(img, (iw, ih), interpolation=cv2.INTER_LINEAR)
         blob = cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
@@ -245,6 +250,7 @@ class OnnxDetector(DetectorBase):
 
     def _post(self, out: np.ndarray, r: float, pad: tuple[int, int]) -> list[Detection]:
         dx, dy = pad
+        rx, ry = r if isinstance(r, tuple) else (r, r)
         arr = out[0] if out.ndim == 3 else out
         dets: list[Detection] = []
         layout = self._resolve_layout(arr)
@@ -270,8 +276,8 @@ class OnnxDetector(DetectorBase):
                 if not keep(c):
                     continue
                 dets.append(Detection(
-                    (float(x1) - dx) / r, (float(y1) - dy) / r,
-                    (float(x2) - dx) / r, (float(y2) - dy) / r, c, float(conf)))
+                    (float(x1) - dx) / rx, (float(y1) - dy) / ry,
+                    (float(x2) - dx) / rx, (float(y2) - dy) / ry, c, float(conf)))
         else:
             # 传统 [1, 4(+1)+nc, anchors]，已转置成 [anchors, C]
             if arr.shape[0] < arr.shape[1]:
@@ -296,8 +302,8 @@ class OnnxDetector(DetectorBase):
                 if not keep(c):
                     continue
                 dets.append(Detection(
-                    (float(cx) - bw / 2 - dx) / r, (float(cy) - bh / 2 - dy) / r,
-                    (float(cx) + bw / 2 - dx) / r, (float(cy) + bh / 2 - dy) / r,
+                    (float(cx) - bw / 2 - dx) / rx, (float(cy) - bh / 2 - dy) / ry,
+                    (float(cx) + bw / 2 - dx) / rx, (float(cy) + bh / 2 - dy) / ry,
                     c, float(cf)))
         return nms(dets, self.merge_iou)
 

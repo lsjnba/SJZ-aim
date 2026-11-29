@@ -121,6 +121,7 @@ def main() -> int:
     ap.add_argument("--fps", type=int, default=60)
     ap.add_argument("--fourcc", default="YUY2")
     ap.add_argument("--socket", default="/tmp/dfaim_capture.sock")
+    ap.add_argument("--shm", default="/tmp/dfaim_frame.shm")
     ap.add_argument("--quality", type=int, default=92)
     ap.add_argument("--raw", action="store_true")
     ap.add_argument("--transport", default="shm", choices=["shm", "socket", "both"])
@@ -135,7 +136,7 @@ def main() -> int:
     srv.bind(str(sock_path))
     srv.listen(4)
     srv.setblocking(False)   # 不能 settimeout：accept 会每轮阻塞 0.5s，帧率直接掉到 2fps
-    os.chmod(sock_path, 0o777)
+    os.chmod(sock_path, 0o600)
 
     if args.source == "mock":
         index = 0
@@ -152,15 +153,16 @@ def main() -> int:
         first = None
         if args.source == "mock":
             first = src.read()
-        shm = ShmWriter("/tmp/dfaim_frame.shm",
+        shm = ShmWriter(args.shm,
                         args.width if first is None else first.image.shape[1],
                         args.height if first is None else first.image.shape[0])
-        print(f"[capture-bridge] shm ready -> /tmp/dfaim_frame.shm "
+        print(f"[capture-bridge] shm ready -> {args.shm} "
               f"({args.width}x{args.height})", flush=True)
     enc = [cv2.IMWRITE_JPEG_QUALITY, args.quality]
     clients: list[Client] = []
     stop = threading.Event()
     signal.signal(signal.SIGINT, lambda *_: stop.set())
+    signal.signal(signal.SIGTERM, lambda *_: stop.set())
 
     t0 = time.perf_counter()
     n = 0
@@ -262,7 +264,7 @@ def main() -> int:
     if shm is not None:
         shm.close()
         try:
-            Path("/tmp/dfaim_frame.shm").unlink()
+            Path(args.shm).unlink()
             print("[capture-bridge] shm 文件已清理", flush=True)
         except Exception:
             pass

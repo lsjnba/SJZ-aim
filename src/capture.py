@@ -74,6 +74,10 @@ class MockScene:
         self.width = int(cfg.get("width", 1920))
         self.height = int(cfg.get("height", 1080))
         self.fps = float(cfg.get("fps", 120))
+        if self.width < 64 or self.height < 64 or not math.isfinite(self.fps) or self.fps <= 0:
+            raise ValueError("模拟采集尺寸至少64×64，帧率必须是有限正数")
+        sx, sy = min(self.width / 1920, 1), min(self.height / 1080, 1)
+        self._sx, self._sy = sx, sy
         n = int(cfg.get("targets", 3))
         decoys = int(cfg.get("decoys", 1))
         self.rng = np.random.default_rng(seed)
@@ -81,26 +85,26 @@ class MockScene:
         self.targets: list[MockTarget] = []
         for i in range(n):
             if near:
-                cx = self.width / 2 + self.rng.uniform(-260, 260)
-                cy = self.height / 2 + self.rng.uniform(-200, 200)
+                cx = self.width / 2 + self.rng.uniform(-260, 260) * sx
+                cy = self.height / 2 + self.rng.uniform(-200, 200) * sy
             else:
-                cx = self.rng.uniform(260, self.width - 260)
-                cy = self.rng.uniform(320, self.height - 220)
+                cx = self.rng.uniform(260 * sx, self.width - 260 * sx)
+                cy = self.rng.uniform(320 * sy, self.height - 220 * sy)
             self.targets.append(MockTarget(
                 cx=cx,
                 cy=cy,
                 vx=self.rng.uniform(-260, 260),
                 vy=self.rng.uniform(-70, 70),
-                h=self.rng.uniform(150, 320),
+                h=self.rng.uniform(150, 320) * sy,
                 cls=0,
                 wobble=self.rng.uniform(0, math.tau),
             ))
         for _ in range(decoys):
             self.targets.append(MockTarget(
-                cx=self.rng.uniform(260, self.width - 260),
-                cy=self.rng.uniform(320, self.height - 220),
+                cx=self.rng.uniform(260 * sx, self.width - 260 * sx),
+                cy=self.rng.uniform(320 * sy, self.height - 220 * sy),
                 vx=self.rng.uniform(-120, 120), vy=0.0,
-                h=self.rng.uniform(150, 260), cls=5))
+                h=self.rng.uniform(150, 260) * sy, cls=5))
         # 模拟时间：ADS 切换按仿真时间走，离线回放才能复现（用真实时钟会让指标随机）
         self.time = 0.0
         self.speed = float(cfg.get("speed", 1.0))
@@ -123,12 +127,12 @@ class MockScene:
             t.cx += t.vx * dt * self.speed
             t.cy += t.vy * dt
             t.wobble += dt * 2.0
-            if t.cx < 220 or t.cx > self.width - 220:
+            if t.cx < 220 * self._sx or t.cx > self.width - 220 * self._sx:
                 t.vx *= -1
-                t.cx = min(max(t.cx, 220), self.width - 220)
-            if t.cy < 300 or t.cy > self.height - 200:
+                t.cx = min(max(t.cx, 220 * self._sx), self.width - 220 * self._sx)
+            if t.cy < 300 * self._sy or t.cy > self.height - 200 * self._sy:
                 t.vy *= -1
-                t.cy = min(max(t.cy, 300), self.height - 200)
+                t.cy = min(max(t.cy, 300 * self._sy), self.height - 200 * self._sy)
         if self.time > self._next_ads:
             self.ads = not self.ads
             self._ads_until = self.time + (2.0 if self.ads else 4.0)
@@ -165,6 +169,8 @@ class MockScene:
         img = self._bg.copy()
         for t in self.targets:
             x1, y1, x2, y2 = [int(v) for v in t.box()]
+            x1,y1=max(0,x1),max(0,y1);x2,y2=min(self.width,x2),min(self.height,y2)
+            if x2 <= x1 or y2 <= y1:continue
             tone = (74, 122, 196) if t.cls == 0 else (150, 120, 170)
             img[y1:y2, x1:x2] = tone
             img[y1:y2, x1:x1 + 3] = (40, 40, 40)

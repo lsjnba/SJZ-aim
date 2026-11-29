@@ -1,0 +1,8 @@
+# Tested on CPython 3.12.14 / arm64. No torch/ultralytics.
+onnxruntime==1.32.0
+opencv-python==5.1.0.95
+numpy==2.5.5
+pyserial==3.5
+PyYAML==6.0.4
+PySide6==6.12.0
+Pillow==13.0.0

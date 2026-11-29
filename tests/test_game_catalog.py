@@ -88,7 +88,8 @@ class SafetyTests(unittest.TestCase):
             def click(self,down):self.calls.append(down);return False
         out=AimOutput({},Sensitivity({}));out.backend=Reject()
         self.assertEqual(out.move_px(10,0),(0,0));self.assertEqual(out.sent_px,(0,0));self.assertEqual(out.out_x,0);self.assertTrue(out.faulted)
-        out.click(True);out.click(True);self.assertEqual(out.backend.calls.count(True),2);self.assertFalse(out._last_click)
+        out.click(True);out.click(True);self.assertEqual(out.backend.calls.count(True),0);self.assertFalse(out._last_click)
+        out.click(False);out.click(False);self.assertEqual(out.backend.calls.count(False),2)
     def test_watchdog_release_without_frames(self):
         import threading,time
         p=self.make();p.stale_timeout_s=.03;p.keys.sim_hold=True;p.output.click(True);p._firing=True

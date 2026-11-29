@@ -82,6 +82,7 @@ class ShmCapture(CaptureBase):
                 time.sleep(0.001)
                 continue
             img, ts_ns = got
+            self.height, self.width = img.shape[:2]
             now = time.perf_counter_ns()
             dt = (now - ts_ns) / 1e6
             if 0 <= dt < 500:
