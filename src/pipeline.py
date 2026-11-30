@@ -30,6 +30,7 @@ from .latency import LatencyLedger
 from .predict import TrackPredictor
 from .sens import Sensitivity
 from .tracker import IouTracker
+from .recoil import read_settings as recoil_settings, input_conflict as recoil_input_conflict
 
 
 @dataclass
@@ -152,6 +153,10 @@ class AimPipeline:
         self._auto_paused = False
         self._recoil_since = 0.0
         self._recoil_out = 0.0
+        self._recoil_last_ts = None
+        self._recoil_inhibit = threading.Event()
+        if not bool((self.cfg.get("recoil") or {}).get("enable", False)):
+            self._recoil_inhibit.set()
         self._settle_since = None
         self.steps = 0
         self._prepared = False
@@ -240,9 +245,33 @@ class AimPipeline:
         while True:
             try:path,value=self._parameter_queue.get_nowait()
             except queue.Empty:break
-            self._overrides[path]=value
-            self.cfg.set_path(path,value)
+            if path.startswith("recoil."):
+                self.cfg.set_path(path, value)
+                if path == "recoil.enable":
+                    if value: self._recoil_inhibit.clear()
+                    else: self._recoil_inhibit.set()
+                self._recoil_since = self._recoil_out = 0.0
+                self._recoil_last_ts = None
+            else:
+                self._overrides[path]=value
+                self.cfg.set_path(path,value)
         self.apply_user_overrides()
+        if hasattr(self.keys.provider, "set_priority"):
+            # 许可开启时，前侧键和左键同批快查；仍保持默认3/3/3，总查询数不增加。
+            enabled = bool((self.cfg.get("recoil") or {}).get("enable", False))
+            self.keys.provider.set_priority(("left", "ms2") if enabled else ("left", "right"))
+
+    def set_recoil_parameter(self, key: str, value) -> None:
+        if key not in ("enable", "down_px_per_s", "ramp_ms"):
+            raise ValueError("不支持的后坐参数")
+        candidate = dict(self.cfg.get("recoil") or {})
+        candidate[key] = value
+        recoil_settings(candidate)
+        if candidate.get("enable") and recoil_input_conflict(self.cfg):
+            raise ValueError("前侧键已分配给暂停/切档/扳机开关，请先解除冲突")
+        if key == "enable" and value is False:
+            self._recoil_inhibit.set()  # UI关闭立即禁止后续补偿，不等待下一次推理结束。
+        self._parameter_queue.put(("recoil." + key, value))
 
     def apply_user_overrides(self) -> None:
         values={**self._overrides, **self._binding_parameters}
@@ -282,6 +311,8 @@ class AimPipeline:
             self._settle_since = None
             self.output.click(False)
             self.output.acc.reset()
+            self._recoil_since = self._recoil_out = 0.0
+            self._recoil_last_ts = None
 
     def _watchdog(self) -> None:
         while not self._stop.wait(0.01):
@@ -312,7 +343,7 @@ class AimPipeline:
                 else:
                     self._fault = "输出指令失败，正在自动重连 MAKCU"
                     self.keys.paused = True
-            if self._fault or not self.keys.active or (self._firing and not self.keys.trigger_down):
+            if self._fault or (not self.keys.active and not self._recoil_keys_down()) or (self._firing and not self.keys.trigger_down):
                 self._release_output()
 
     def _loop(self) -> None:
@@ -443,19 +474,21 @@ class AimPipeline:
         # 输出
         counts = (0, 0)
         with self.latency.measure("output"), self._output_lock:
-            armed = armed and self.keys.active_mode() == mode and not self._fault and not self._stop.is_set()
-            if armed and self.keys.aim_down and cmd.active:
+            ready = (not self._fault and not self.output.faulted and not self._stop.is_set() and not self.keys.paused
+                     and max(time.perf_counter() - ts, 0.0) <= self.stale_timeout_s)
+            armed = armed and self.keys.active_mode() == mode and ready
+            lock_active = armed and self.keys.aim_down and cmd.active
+            # 手动补偿是独立通道：即使无检测、无选靶或锁定处于hold，也可在明确许可下工作。
+            rdx, rdy = self._recoil_hold(ts, ready)
+            if lock_active or rdx or rdy:
                 max_step = self.humanizer.max_step["ads" if zoom != "hip" else "hip"]
-                rdx, rdy = self._recoil_hold(ts, armed)
-                dx, dy = self.output.move_px(cmd.dx_px + rdx, cmd.dy_px + rdy, zoom, max_step)
+                dx = (cmd.dx_px if lock_active else 0.0) + rdx
+                dy = (cmd.dy_px if lock_active else 0.0) + rdy
+                dx, dy = self.output.move_px(dx, dy, zoom, max_step)
                 counts = (dx, dy)
                 self._feed_back(dx, dy, zoom)
-            else:
-                self._recoil_since = 0.0
-                self._recoil_out = 0.0
             firing = self._trigger(aim, ts, armed)
-            if self._firing:
-                counts = self._apply_recoil(counts, zoom)
+            # 不再叠加旧逐发pattern：避免和手动下压重复补偿或绕过许可组合。
 
         res = StepResult(frame=img, ts=ts, zoom=zoom, ads=zs.ads, dets=dets,
                          tracks=tracks, aim=aim, cmd=cmd, counts=counts,
@@ -540,35 +573,42 @@ class AimPipeline:
         except Exception:
             pass
 
-    def _recoil_hold(self, ts: float, armed: bool) -> tuple[float, float]:
-        """按住扳机期间的前馈下压（补偿枪口上扬）。
+    def _recoil_keys_down(self) -> bool:
+        try:
+            cfg = recoil_settings(self.cfg.get("recoil") or {})
+            if (not cfg["enable"] or self._recoil_inhibit.is_set() or self.output.faulted
+                    or self.keys.paused or self._fault or self._stop.is_set()
+                    or recoil_input_conflict(self.cfg)):
+                return False
+            provider = self.keys.provider
+            pressed = getattr(provider, "pressed_recent", provider.pressed)
+            return bool(pressed("mouse.left") and pressed("mouse.forward"))
+        except Exception:
+            return False
 
-        为什么必须前馈：后坐力把画面顶上去时，检测框会被顶出搜索范围，反馈回路
-        就断在"目标消失"上 —— 等误差出现再修已经晚了。这里在按住期间直接按
-        速度往下压，反馈误差只负责修残差。
-        """
-        cfg = self.cfg.get("recoil") or {}
-        enabled = bool(cfg.get("enable", False)) and bool((self.mode_cfg or {}).get("recoil", False))
-        if not enabled or not armed or not self.keys.aim_down:
-            self._recoil_since = 0.0
-            self._recoil_out = 0.0
+    def _recoil_hold(self, ts: float, armed: bool) -> tuple[float, float]:
+        """只由物理前侧键+左键许可，不依赖目标检测，不接受界面模拟按住。"""
+        cfg = recoil_settings(self.cfg.get("recoil") or {})
+        previous = self._recoil_last_ts
+        self._recoil_last_ts = ts
+        if not armed or not self._recoil_keys_down():
+            self._recoil_since = self._recoil_out = 0.0
             return 0.0, 0.0
-        if self._recoil_since <= 0.0:
+        first = self._recoil_since <= 0.0
+        if first:
             self._recoil_since = ts
         held = max(ts - self._recoil_since, 0.0)
-        ramp = max(float(cfg.get("ramp_ms", 150)) / 1000.0, 1e-3)
-        rate = float(cfg.get("down_px_per_s", 120.0))
-        peak = float(cfg.get("max_px_per_s", 220.0))
-        # 按下瞬间就带 15% 基准：第一发就已经在补偿，而不是等爬满才开始
-        speed = min(rate * min(max(held / ramp, 0.15), 1.0), peak)
-        dt = ts - getattr(self, "_recoil_last_ts", ts)
-        self._recoil_last_ts = ts
-        dt = min(max(dt, 0.0), 0.05)
-        self._recoil_out = speed * dt
-        # 鼠标 dy 为正 = 往下；枪口上扬 = 画面往下走，所以往正方向补
+        ramp = float(cfg["ramp_ms"]) / 1000.0
+        factor = min(max(held / ramp, 0.15), 1.0) if ramp > 0 else 1.0
+        speed = min(float(cfg["down_px_per_s"]) * factor, float(cfg["max_px_per_s"]))
+        dt = ts - previous if previous is not None else 1.0 / 60.0
+        if first and (dt <= 0 or dt > 0.05):
+            dt = 1.0 / 60.0  # 恢复时不补发暂停期间的下压量。
+        self._recoil_out = speed * min(max(dt, 0.0), 0.05)
         return 0.0, self._recoil_out
 
     def _apply_recoil(self, counts: tuple[int, int], zoom: str) -> tuple[int, int]:
+        """旧逐发算法回归接口；运行输出路径不再调用，避免双重下压。"""
         if not (self.cfg.get("recoil") or {}).get("enable", False):
             return counts
         if not (self.mode_cfg or {}).get("recoil", False):
@@ -640,6 +680,9 @@ class AimPipeline:
             "profile": self.humanizer.profile,
             "emit_rate": motion["successful_rate"],
             "output_motion": motion,
+            "recoil": {"enabled": bool((self.cfg.get("recoil") or {}).get("enable", False)) and not self._recoil_inhibit.is_set(),
+                       "active": bool(self._recoil_out > 0 and self._recoil_keys_down()), "down_px_per_s": float((self.cfg.get("recoil") or {}).get("down_px_per_s", 120)),
+                       "hold_key": "mouse.forward"},
             "profile_stats": self.humanizer.stats,
             "model": ({
                 "id": self.model.id, "rank": self.model.rank,

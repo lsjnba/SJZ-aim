@@ -91,6 +91,8 @@ class ProfileStore:
         if any(not isinstance(snapshot[k], dict) for k in snapshot):
             raise ValueError("方案配置段必须是映射")
         from .bindings import validate_bindings
+        from .recoil import read_settings
+        read_settings(snapshot["recoil"])
         validate_bindings(snapshot["bindings"])
         parameters = upgrade_parameters(snapshot["parameters"])
         if set(parameters) != set(PARAMETER_LIMITS) | {"humanize.profile", "humanize.curve.kind"}:

@@ -153,6 +153,7 @@ class MakcuKeys(KeyProvider):
         self.full_every = max(int(full_every), 1)
         self.stale_s = max(float(stale_ms), 30.0) / 1000.0
         self._values = {name: 0 for name in self.names}
+        self._priority = ("left", "right")
         self._stamp = {name: 0.0 for name in self.names}
         self._last_ok = 0.0
         self._ok = False
@@ -171,7 +172,7 @@ class MakcuKeys(KeyProvider):
 
     def _poll_names(self, cycle: int) -> list[str]:
         """快键每轮查询，慢键均摊到 full_every 轮，避免周期性五键长占串口。"""
-        fast = [name for name in ("left", "right") if name in self._values]
+        fast = [name for name in self._priority if name in self._values]
         slow = [name for name in self.names if name not in fast]
         if not slow:
             return fast
@@ -218,6 +219,13 @@ class MakcuKeys(KeyProvider):
         if self._age(name) > self.stale_s:
             return False
         return bool(int(self._values.get(name, 0)) & PHYSICAL_BIT)
+
+    def set_priority(self, names) -> None:
+        self._priority = tuple(dict.fromkeys(n for n in names if n in self._values))
+
+    def pressed_recent(self, key: str, max_age_s: float = 0.06) -> bool:
+        name = PER_KEY.get(key.lower())
+        return bool(name is not None and self.pressed(key) and self._age(name) <= max_age_s)
 
     def down_keys(self) -> list[str]:
         if not self.fresh:

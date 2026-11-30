@@ -290,6 +290,36 @@ class MainWindow(QMainWindow):
             widget, layout = page()
             self.aim_tabs.addTab(widget, name)
             groups[key] = layout
+        self.recoil_tab, recoil_layout = page()
+        self.aim_tabs.addTab(self.recoil_tab, "后坐补偿")
+        self.chk_recoil = QCheckBox("启用手动后坐补偿（前侧键＋左键）")
+        self.chk_recoil.setChecked(bool(cfg.get_path("recoil.enable", False)))
+        recoil_layout.addWidget(self.chk_recoil)
+        self.recoil_note = QLabel("只有同时按住物理前侧键和左键才下压；漏识别、无目标时仍补偿。\n"
+                                 "普通左键点击不触发。菜单中也不要同时按住这两个键；松开任意键即停止。")
+        self.recoil_note.setWordWrap(True); recoil_layout.addWidget(self.recoil_note)
+        form_recoil = QFormLayout()
+        self.recoil_rate = QDoubleSpinBox(); self.recoil_rate.setRange(0, 220); self.recoil_rate.setDecimals(1)
+        self.recoil_rate.setSingleStep(5); self.recoil_rate.setSuffix(" 像素/秒")
+        self.recoil_rate.setValue(float(cfg.get_path("recoil.down_px_per_s", 120)))
+        self.recoil_rate_slider = QSlider(Qt.Horizontal); self.recoil_rate_slider.setRange(0, 2200)
+        self.recoil_rate_slider.setValue(round(self.recoil_rate.value() * 10))
+        row_recoil = QHBoxLayout(); row_recoil.addWidget(self.recoil_rate_slider, 1); row_recoil.addWidget(self.recoil_rate)
+        form_recoil.addRow("下压强度", row_recoil)
+        self.recoil_ramp = QDoubleSpinBox(); self.recoil_ramp.setRange(0, 1000); self.recoil_ramp.setDecimals(0)
+        self.recoil_ramp.setSingleStep(25); self.recoil_ramp.setSuffix(" 毫秒")
+        self.recoil_ramp.setValue(float(cfg.get_path("recoil.ramp_ms", 150)))
+        form_recoil.addRow("起步渐进时间", self.recoil_ramp); recoil_layout.addLayout(form_recoil)
+        self.recoil_status = QLabel("未运行；开启功能后仍须按住许可组合")
+        self.recoil_status.setWordWrap(True); recoil_layout.addWidget(self.recoil_status)
+        note_recoil = QLabel("强度0表示不下压；过强会向下沉。不同枪请在「方案 / 开镜」另存命名方案，换枪后手动选用。"
+                            "参数尚未按真实枪械标定，不自动识别枪械或菜单。")
+        note_recoil.setWordWrap(True); note_recoil.setObjectName("caption"); recoil_layout.addWidget(note_recoil)
+        recoil_layout.addStretch()
+        self.chk_recoil.toggled.connect(self.toggle_recoil)
+        self.recoil_rate.valueChanged.connect(lambda v: self.change_recoil_parameter("down_px_per_s", float(v)))
+        self.recoil_rate_slider.valueChanged.connect(lambda v: self.recoil_rate.setValue(v / 10.0))
+        self.recoil_ramp.valueChanged.connect(lambda v: self.change_recoil_parameter("ramp_ms", float(v)))
         self.sliders = {}
         for name, path, lo, hi, step, dp, tip in SLIDERS:
             if name.startswith("__隐藏__"):
@@ -561,13 +591,10 @@ class MainWindow(QMainWindow):
         mode_row.addWidget(self.cb_sim_mode, 1)
         input_layout.addLayout(mode_row)
         self.chk_trigger = QCheckBox("启用自动开火（总开关）")
-        self.chk_recoil = QCheckBox("启用后坐力补偿（总开关）")
         self.chk_trigger.setChecked(bool(cfg.get_path("trigger.enable", False)))
-        self.chk_recoil.setChecked(bool(cfg.get_path("recoil.enable", False)))
         self.chk_trigger.toggled.connect(self.toggle_trigger)
-        self.chk_recoil.toggled.connect(self.toggle_recoil)
         input_layout.addWidget(self.chk_trigger)
-        input_layout.addWidget(self.chk_recoil)
+        input_layout.addWidget(QLabel("后坐补偿开关和强度已移至「瞄准参数 → 后坐补偿」。"))
         input_page_layout.addWidget(input_box)
         device_note = QLabel("当前页只选择来源与开关；启动和停止始终位于顶部。模拟模式不代表真实硬件已连接。")
         device_note.setWordWrap(True)
@@ -839,6 +866,7 @@ class MainWindow(QMainWindow):
             self.cb_profile.blockSignals(True); self._select_by_data(self.cb_profile, self.cfg.get_parameter("humanize.profile")); self.cb_profile.blockSignals(False)
             for path, checkbox in (("trigger.enable", self.chk_trigger), ("recoil.enable", self.chk_recoil)):
                 checkbox.blockSignals(True); checkbox.setChecked(bool(self.cfg.get_path(path, False))); checkbox.blockSignals(False)
+            self._sync_recoil_widgets()
             self._update_profile_label(); self.show_model(); self.refresh_bindings(); self.refresh_curve_controls()
             self.chk_rule_trigger_master.blockSignals(True); self.chk_rule_trigger_master.setChecked(self.chk_trigger.isChecked()); self.chk_rule_trigger_master.blockSignals(False)
             self.makcu_status.setText("使用方案已断开设备，保持无输出；如需 MAKCU 请显式重新连接。")
@@ -1086,29 +1114,37 @@ class MainWindow(QMainWindow):
             self.pipe._settle = 0
             self.pipe.output.click(False)
 
-    def toggle_recoil(self, checked: bool) -> None:
-        """后坐力补偿总开关：规则里那道门、运行中的流水线都要一起改，否则按了没反应。"""
-        self.cfg.set_path("recoil.enable", checked)
+    def _sync_recoil_widgets(self) -> None:
+        for widget, value in ((self.chk_recoil, bool(self.cfg.get_path("recoil.enable", False))),
+                              (self.recoil_rate, float(self.cfg.get_path("recoil.down_px_per_s", 120))),
+                              (self.recoil_ramp, float(self.cfg.get_path("recoil.ramp_ms", 150)))):
+            widget.blockSignals(True)
+            if isinstance(widget, QCheckBox): widget.setChecked(value)
+            else: widget.setValue(value)
+            widget.blockSignals(False)
+        self.recoil_rate_slider.blockSignals(True)
+        self.recoil_rate_slider.setValue(round(self.recoil_rate.value() * 10))
+        self.recoil_rate_slider.blockSignals(False)
+
+    def change_recoil_parameter(self, key: str, value) -> None:
+        from src.recoil import read_settings, input_conflict
+        candidate = dict(self.cfg.get("recoil") or {}); candidate[key] = value
         try:
-            for box in (self.chk_recoil, getattr(self, "chk_recoil_mouse", None)):
-                if box is not None:
-                    box.blockSignals(True); box.setChecked(checked); box.blockSignals(False)
-            doc = ((self.cfg.get("bindings") or {}).get("games") or {}).get(self.cb_game.currentData())
-            if doc:
-                for rule in doc.get("rules") or []:
-                    rule["recoil"] = checked
-        except Exception:
-            pass
-        if self.pipe is not None:
-            self.pipe.cfg.set_path("recoil.enable", checked)
-            if self.pipe.keys.custom:
-                for rule in self.pipe.keys.custom.get("rules") or []:
-                    rule["recoil"] = checked
-            if self.pipe.mode_cfg:
-                self.pipe.mode_cfg["recoil"] = checked
-            self.pipe._recoil_since = 0.0
-        self.status.setText(("后坐力补偿：开（按住开火时按设定速度下压）" if checked
-                             else "后坐力补偿：关"))
+            read_settings(candidate)
+            if candidate.get("enable") and input_conflict(self.cfg):
+                raise ValueError("前侧键已用于暂停/切档/扳机开关，请先在设备页解除冲突")
+            if self.pipe is not None: self.pipe.set_recoil_parameter(key, value)
+            self.cfg.set_path("recoil." + key, value)
+            self.cfg.save()
+            self.status.setText("后坐补偿已保存；仅物理前侧键＋左键生效，不依赖识别")
+        except Exception as exc:
+            self.status.setText(f"后坐补偿设置未应用：{exc}")
+        self._sync_recoil_widgets()
+        if not self.cfg.get_path("recoil.enable", False): self.recoil_status.setText("后坐补偿已关闭")
+        elif self.pipe is None: self.recoil_status.setText("未运行；启动后按住物理前侧键＋左键")
+
+    def toggle_recoil(self, checked: bool) -> None:
+        self.change_recoil_parameter("enable", bool(checked))
 
     def toggle_simulation(self, checked):
         if checked and self.cb_output.currentData() != "null":
@@ -1464,6 +1500,7 @@ class MainWindow(QMainWindow):
         try:
             self.view.setPixmap(QPixmap())
             self.view.setText("已停止（画面已清空，不是采集冻结）")
+            if hasattr(self, "recoil_status"): self.recoil_status.setText("已停止；不会下压")
             if hasattr(self, "input_panel"):
                 self.input_panel.update_live(None)
         except Exception:
@@ -1578,6 +1615,9 @@ class MainWindow(QMainWindow):
         if hasattr(self, "input_panel"):
             self.input_panel.update_live(snap)
         if not self.cb_curve.hasFocus() and not self.curve_strength.hasFocus() and not self.curve_duration.hasFocus(): self.refresh_curve_controls(snap["curve"])
+        recoil = snap.get("recoil") or {}
+        self.recoil_status.setText("补偿中：前侧键＋左键" if recoil.get("active") else
+                                   ("待命：按住物理前侧键＋左键" if recoil.get("enabled") else "后坐补偿已关闭"))
         for path,value in snap.get("effective_parameters",{}).items():
             if path not in self.sliders:continue
             slider,spin=self.sliders[path]

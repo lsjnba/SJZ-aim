@@ -14,7 +14,7 @@ def main():
     w=app_main.MainWindow(cfg,auto_start=False);w.resize(1440,900);w.show();app.processEvents()
     expected=['瞄准参数','模型管理','设备与输入','运行状态']
     assert [w.settings_tabs.tabText(i) for i in range(w.settings_tabs.count())]==expected
-    assert w.aim_tabs.count()==6
+    assert w.aim_tabs.count()==7 and "后坐补偿" in [w.aim_tabs.tabText(i) for i in range(w.aim_tabs.count())]
     # 0.3.0鼠标输入子页有意使用局部滚动；约束的是不能把主页面/常驻预览包进全局长滚动。
     for widget in (w.settings_tabs, w.toolbar, w.view):
         parent = widget.parentWidget()
@@ -45,5 +45,5 @@ def main():
     assert w.grab().save(str(output/'small.png'))
     w.emergency_stop();assert w.pipe.keys.paused and not w.pipe._firing and not w.chk_sim.isChecked()
     w.stop_pipe();w.close()
-    print(json.dumps({'module_tabs':expected,'aim_subtabs':6,'no_global_long_scroll':True,'switching_tabs_keeps_pipeline':True,'popup_min_row_height':min(sizes),'popup_full_text_tooltips':True,'small_window':[1280,800],'emergency_releases_output':True,'hardware_output_used':False},ensure_ascii=False));return 0
+    print(json.dumps({'module_tabs':expected,'aim_subtabs':7,'no_global_long_scroll':True,'switching_tabs_keeps_pipeline':True,'popup_min_row_height':min(sizes),'popup_full_text_tooltips':True,'small_window':[1280,800],'emergency_releases_output':True,'hardware_output_used':False},ensure_ascii=False));return 0
 if __name__=='__main__':raise SystemExit(main())

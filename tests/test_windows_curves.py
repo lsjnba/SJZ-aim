@@ -190,6 +190,11 @@ class RecoilHoldTests(unittest.TestCase):
         cfg.set_path("recoil.max_px_per_s", 220.0)
         pipe = AimPipeline(cfg)
         pipe.mode_cfg = {"recoil": True}
+        class PhysicalPair:
+            down = {"mouse.left", "mouse.forward"}
+            def pressed(self, key): return key in self.down
+            def close(self): pass
+        pipe.keys.provider = PhysicalPair()
         pipe.keys.paused = False
         return pipe
 
@@ -203,6 +208,7 @@ class RecoilHoldTests(unittest.TestCase):
             self.assertGreater(dy, 0.0)          # 往下压
             self.assertEqual(dx, 0.0)
             pipe.keys.sim_hold = False
+            pipe.keys.provider.down = set()  # 物理组合松开；不依赖界面模拟开关。
             self.assertEqual(pipe._recoil_hold(10.032, True), (0.0, 0.0))
         finally:
             pipe.keys.provider.close()

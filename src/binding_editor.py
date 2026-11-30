@@ -120,7 +120,8 @@ class RuleEditor(QDialog):
         self.trigger = QCheckBox("启用本规则扳机（仍须总开关允许）")
         self.trigger.setChecked(rule["trigger"]["enable"]); form.addRow(self.trigger)
         self.recoil = QCheckBox("本规则允许后坐力补偿（仍须总开关允许）")
-        self.recoil.setChecked(rule["recoil"]); form.addRow(self.recoil)
+        self.recoil.setChecked(rule["recoil"])
+        self.recoil.hide()  # 旧逐发许可仅保留数据兼容；手动补偿统一在瞄准参数页。
         hint = QLabel("按住生效，松开释放。锁定与扳机可分别绑定不同键；多条同时按下时各取列表最靠前的规则。"
                       "仅扳机不发锁定位移。"
                       "MAKCU 模式只能绑左键/右键/中键/后侧键/前侧键这五个物理键（固件只上报这五个），"

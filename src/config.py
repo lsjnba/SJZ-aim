@@ -84,7 +84,7 @@ DEFAULTS: dict[str, Any] = {
         "burst": {"shots": 3, "interval_ms": 95, "rest_ms": 260},
         "keys": {"hold": "mouse.left", "pause": "mouse.middle"},
     },
-    "recoil": {"enable": False, "pattern": [[0.0, 1.6]], "pattern_restart_ms": 300,
+    "recoil": {"enable": False, "hold_key": "mouse.forward", "pattern": [[0.0, 1.6]], "pattern_restart_ms": 300,
                "down_px_per_s": 120.0, "ramp_ms": 150, "max_px_per_s": 220.0},
     "ads": {"enable": True, "roi": 40, "method": "hybrid", "hysteresis": 3,
             "zoom_hint": {"scope2_after_ms": 400, "scope4_after_ms": 900}},

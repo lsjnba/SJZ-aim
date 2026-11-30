@@ -76,20 +76,9 @@ class MouseInputPanel(QWidget):
         grid.addWidget(self.live_note, 1, 0, 1, len(BUTTONS))
         layout.addWidget(live)
 
-        extra = QGroupBox("后坐力补偿（可随时开关）")
-        extra_layout = QVBoxLayout(extra)
-        self.chk_recoil = QCheckBox("按住开火时自动下压（补偿枪口上扬）")
-        self.chk_recoil.setChecked(bool(window.cfg.get_path("recoil.enable", False)))
-        self.chk_recoil.toggled.connect(window.toggle_recoil)
-        window.chk_recoil_mouse = self.chk_recoil
-        extra_layout.addWidget(self.chk_recoil)
-        recoil_note = QLabel("补偿是前馈：一按住就按速度往下压，不等目标被顶出画面才反应。"
-                             "不同枪后坐力不同，压多了准星会往下沉，压少了还会上扬——"
-                             "在 config.yaml 里调 recoil.down_px_per_s（默认 120）。")
-        recoil_note.setWordWrap(True)
-        recoil_note.setObjectName("caption")
-        extra_layout.addWidget(recoil_note)
-        layout.addWidget(extra)
+        self.chk_recoil = window.chk_recoil  # 兼容引用；控件只在瞄准参数页显示。
+        recoil_note = QLabel("后坐补偿已移至「瞄准参数 → 后坐补偿」。启用后只有物理前侧键＋左键同时按住才生效。")
+        recoil_note.setWordWrap(True); layout.addWidget(recoil_note)
 
         mapping = QGroupBox("鼠标功能分配（全部功能都在鼠标上）")
         map_layout = QVBoxLayout(mapping)
