@@ -378,6 +378,26 @@ class AimOutput:
                 "last_move_age_ms": round((now - self._successful_moves[-1]) * 1000.0, 3) if self._successful_moves else None,
                 "link": link.stats() if link is not None else {}}
 
+    def move_counts(self, dx: int, dy: int, zoom: str = "hip") -> tuple[int, int]:
+        """1kHz 控制环用：参数已经是 count，不再走 px 换算和子像素累积。"""
+        if dx == 0 and dy == 0:
+            return 0, 0
+        with self._io_lock:
+            if self.faulted:
+                return 0, 0
+            if not self.backend.move(dx, dy):
+                self._fail_streak += 1
+                if self._fail_streak >= self.fail_limit:
+                    self.faulted = True
+                return 0, 0
+            self._fail_streak = 0
+            self._successful_moves.append(time.perf_counter())
+            self.out_x += dx
+            self.out_y += dy
+            self.sent_px = (self.sens.counts_to_px(dx, zoom),
+                            self.sens.counts_to_px(dy, zoom))
+            return dx, dy
+
     def quant_report(self) -> dict:
         tot_in = abs(self.in_x) + abs(self.in_y)
         drift = abs(self.out_x - self.in_x) + abs(self.out_y - self.in_y)

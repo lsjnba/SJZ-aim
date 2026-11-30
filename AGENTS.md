@@ -57,6 +57,7 @@ src/tracker.py   IoU 跟踪（目标身份）
 src/predict.py   最小二乘速度 + 延迟补偿
 src/target.py    威胁打分/最短驻留/部位选择
 src/humanize.py  三档行为预设（保守/均衡/激进）+ 节流/抖动/残差
+src/aim_loop.py  独立 1kHz 控制环（min-jerk 弹道）；位移不再跟检测帧走，见 docs/aim-loop-20261130.md
 src/output.py    null/serial/makcu/kmbox + 子像素累积
 src/keys.py      双模式按键（步枪 F / 狙击 G）
 src/weapons.py   两种模式的参数集（共用同一模型）

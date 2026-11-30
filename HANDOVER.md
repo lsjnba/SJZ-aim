@@ -148,3 +148,25 @@ UDP默认39741，HMAC校验、时间窗、会话/序号检查；无有效帧250m
 ## 2026-11-30 0.3.3快速捕获修订
 
 直锁改为大误差快拉、近点阻尼；跟枪速度实际生效；成功位移回传前做防重复预算，避免旧画面叠发。模型和用户参数不改写。仅离线/模拟验证，尚待用户靶场验收，不标注实战已好用。见 `docs/rapid-lock-20261130.md`。
+
+
+## 2026-11-30 0.3.4 独立 1kHz 控制环（当前 main）
+
+用户反馈直锁"一顿一顿往上爬、比手瞄还慢"。根因是位移跟着检测帧走（60Hz 一帧一个离散步长），
+叠加 0.3.3 的 80px/帧硬限幅、以及 `direct_feedback_ms=80` 与真实 130~160ms 延迟不匹配造成的重复下发。
+
+新增 `src/aim_loop.py`：独立 1kHz 线程按 min-jerk 弹道下发（加速→匀速→减速），
+检测帧只调 `publish()` 更新误差模型；带死区时间补偿、按真实发送间隔限速、到位静默窗。
+`humanize._step_direct` 在 `direct_passthrough` 下只透传误差；`pipeline` 非 direct 档自动回退旧逻辑。
+`makcu_link.py` **未改**（AGENTS.md 不允许关闭 require_ack），改由 `flush_hz` 适配串口事务频率。
+
+参数全在 `configs/config.yaml` 的 `aim_loop:` 段，**均标 ○ 未实机标定**；日常只调 `duration_scale`
+（0.45 极猛 / 1.0 平衡 / 2.5 柔和）。`view_latency_ms` 必须实测。
+`humanize.profile` 默认档由 conservative 改为 direct，`max_step_hip/ads` 放开到 400/500。
+
+**仅合成仿真验证**：100px 69ms、400px 116ms 收敛，回摆 0.8~4.6px，单步最大 13.8/32.6px。
+实机手感、`flush_hz=250` 能否撑住、真实延迟均**未验收**。
+Windows 只能跑 41 项纯 Python 测试（其余 6 个模块依赖 fcntl）；Mac 侧必须补跑
+`--selftest` + `tools/smoke_test.py` + `unittest discover` + `python src/aim_loop.py`。
+回滚：`aim_loop.enable: false` 即回到 0.3.3 逻辑，无需改代码。
+详见 `docs/aim-loop-20261130.md`。

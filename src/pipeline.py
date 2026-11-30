@@ -97,6 +97,14 @@ class AimPipeline:
         self.humanizer.cfg["deadzone_px"] = float(
             (cfg.get("aim") or {}).get("deadzone_px", 2.5))
         self.output = out_mod.build(cfg.get("output"), self.sens)
+        # 独立 1kHz 瞄准控制环：位移不再跟着检测帧走
+        _al_cfg = dict(cfg.get("aim_loop") or {})
+        if bool(_al_cfg.get("enable", True)):
+            from .aim_loop import AimLoop
+            self.aim_loop = AimLoop(self.output, self.sens, _al_cfg)
+            self.humanizer.direct_passthrough = True
+        else:
+            self.aim_loop = None
         hk = cfg.get("hotkey") or {}
         # MAKCU 输入和输出必须是同一个串口对象：一个端口只有一个读窗口。
         link = getattr(self.output.backend, "link", None)
@@ -178,6 +186,8 @@ class AimPipeline:
         self._stop.clear()
         self._fault = ""
         self._last_frame_seen = time.perf_counter()
+        if self.aim_loop is not None:
+            self.aim_loop.start()
         self._watchdog_thread = threading.Thread(target=self._watchdog, name="safety", daemon=True)
         self._watchdog_thread.start()
         self._thread = threading.Thread(target=self._loop, name="pipeline", daemon=True)
@@ -185,6 +195,8 @@ class AimPipeline:
 
     def stop(self) -> None:
         self._stop.set()
+        if self.aim_loop is not None:
+            self.aim_loop.stop()
         if self._watchdog_thread:
             self._watchdog_thread.join(timeout=1.0)
         if self._thread:
@@ -309,6 +321,8 @@ class AimPipeline:
             self._settle = 0
             self._burst_left = 0
             self._settle_since = None
+            if self.aim_loop is not None:
+                self.aim_loop.release()
             self.output.click(False)
             self.output.acc.reset()
             self._recoil_since = self._recoil_out = 0.0
@@ -480,17 +494,32 @@ class AimPipeline:
             lock_active = armed and self.keys.aim_down and cmd.active
             # 手动补偿是独立通道：即使无检测、无选靶或锁定处于hold，也可在明确许可下工作。
             rdx, rdy = self._recoil_hold(ts, ready)
-            if lock_active or rdx or rdy:
-                max_step = self.humanizer.max_step["ads" if zoom != "hip" else "hip"]
-                dx = (cmd.dx_px if lock_active else 0.0) + rdx
-                dy = (cmd.dy_px if lock_active else 0.0) + rdy
-                dx, dy = self.output.move_px(dx, dy, zoom, max_step)
-                counts = (dx, dy)
-                if self.humanizer.direct and (dx or dy):
-                    # sent_px只在后端成功应答后非零；按真实发送时刻记账。
-                    self.humanizer.note_direct_output(*self.output.sent_px,
-                                                     max(time.perf_counter(), ts), zoom)
-                self._feed_back(dx, dy, zoom)
+            # 只有 direct 档的 cmd 才是"误差"；其它档 cmd 已经是位移，不能喂给控制环
+            use_loop = self.aim_loop is not None and self.humanizer.direct
+            if use_loop:
+                # 锁定通道只更新误差模型；真实位移由 1kHz 线程按 min-jerk 弹道发出，
+                # 每 tick 1~4 个 count，不再有"一帧一个 80px 台阶"。
+                _vx = getattr(aim, "vx", 0.0) if aim is not None else 0.0
+                _vy = getattr(aim, "vy", 0.0) if aim is not None else 0.0
+                self.aim_loop.publish(cmd.dx_px, cmd.dy_px, ts, zoom,
+                                      armed=lock_active, vel_x=_vx, vel_y=_vy)
+                if rdx or rdy:
+                    counts = self.output.move_px(rdx, rdy, zoom, None)
+                    self._feed_back(counts[0], counts[1], zoom)
+            else:
+                if self.aim_loop is not None:
+                    self.aim_loop.release()
+                if lock_active or rdx or rdy:
+                    max_step = self.humanizer.max_step["ads" if zoom != "hip" else "hip"]
+                    dx = (cmd.dx_px if lock_active else 0.0) + rdx
+                    dy = (cmd.dy_px if lock_active else 0.0) + rdy
+                    dx, dy = self.output.move_px(dx, dy, zoom, max_step)
+                    counts = (dx, dy)
+                    if self.humanizer.direct and (dx or dy):
+                        # sent_px只在后端成功应答后非零；按真实发送时刻记账。
+                        self.humanizer.note_direct_output(*self.output.sent_px,
+                                                         max(time.perf_counter(), ts), zoom)
+                    self._feed_back(dx, dy, zoom)
             firing = self._trigger(aim, ts, armed)
             # 不再叠加旧逐发pattern：避免和手动下压重复补偿或绕过许可组合。
 

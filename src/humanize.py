@@ -201,6 +201,8 @@ class Humanizer:
             raise ValueError("直锁快拉阈值必须在2–100像素")
         self._direct_pending = deque(maxlen=128)
         self._direct_zoom = None
+        # 位移交给 1kHz AimLoop 走弹道时置 True；此时 _step_direct 只透传误差
+        self.direct_passthrough = bool(cfg.get("direct_passthrough", False))
 
         # 振荡自检：误差在运动方向上的投影反复变号 = 过冲，自动降增益
         self._osc_scale = 1.0
@@ -451,6 +453,13 @@ class Humanizer:
         """快拉捕获＋近点阻尼；不再对大误差全程低比例、双重平滑。"""
         if not all(math.isfinite(v) for v in (err_x, err_y, ts, dt, vel_x, vel_y)):
             return AimCommand(0., 0., "hold")
+        if self.direct_passthrough:
+            # 位移由 AimLoop 按 min-jerk 弹道下发；这里只做死区和状态透传，
+            # 避免"检测帧算一次位移"和 1kHz 控制环各算一遍、互相打架。
+            raw = math.hypot(err_x, err_y)
+            if raw <= self.dz_exit:
+                return AimCommand(0., 0., "hold", err_px=raw)
+            return AimCommand(err_x, err_y, "track", err_px=raw)
         if self._direct_zoom != key:
             self._direct_pending.clear()
             self._direct_zoom = key
