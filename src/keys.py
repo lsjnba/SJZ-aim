@@ -169,14 +169,23 @@ class MakcuKeys(KeyProvider):
         self._thread = threading.Thread(target=self._loop, name="makcu-keys", daemon=True)
         self._thread.start()
 
+    def _poll_names(self, cycle: int) -> list[str]:
+        """快键每轮查询，慢键均摊到 full_every 轮，避免周期性五键长占串口。"""
+        fast = [name for name in ("left", "right") if name in self._values]
+        slow = [name for name in self.names if name not in fast]
+        if not slow:
+            return fast
+        count = max(1, (len(slow) + self.full_every - 1) // self.full_every)
+        offset = (cycle * count) % len(slow)
+        return fast + [slow[(offset + i) % len(slow)] for i in range(count)]
+
     def _loop(self) -> None:
         assert self._stop is not None
         cycle = 0
-        # 左/右键决定要不要锁，必须每轮都查；中键和侧键是开关，隔几轮查一次就够。
-        fast = [name for name in ("left", "right") if name in self._values]
+        # 默认每轮两个快键加一个轮换慢键；三轮仍覆盖全部按键，不增加总查询数。
         while not self._stop.is_set():
             t0 = time.perf_counter()
-            names = list(self.names) if (cycle % self.full_every == 0) else (fast or list(self.names))
+            names = self._poll_names(cycle)
             values = self.link.poll_buttons(names)
             now = time.perf_counter()
             if values:

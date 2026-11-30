@@ -14,7 +14,13 @@ def main():
     w=app_main.MainWindow(cfg,auto_start=False);w.resize(1440,900);w.show();app.processEvents()
     expected=['瞄准参数','模型管理','设备与输入','运行状态']
     assert [w.settings_tabs.tabText(i) for i in range(w.settings_tabs.count())]==expected
-    assert w.aim_tabs.count()==6 and not w.findChildren(QScrollArea)
+    assert w.aim_tabs.count()==6
+    # 0.3.0鼠标输入子页有意使用局部滚动；约束的是不能把主页面/常驻预览包进全局长滚动。
+    for widget in (w.settings_tabs, w.toolbar, w.view):
+        parent = widget.parentWidget()
+        while parent is not None:
+            assert not isinstance(parent, QScrollArea), "主页面与常驻控制不得置于全局滚动容器"
+            parent = parent.parentWidget()
     output=ROOT/'reports/local/ui_layout';output.mkdir(parents=True,exist_ok=True)
     w.start_pipe(background=False);w.chk_sim.setChecked(True);pipeline=w.pipe
     for _ in range(10):app.processEvents();w.on_tick();QTest.qWait(20)

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections import deque
 
 PROMPT = b">>> "
 
@@ -62,6 +63,9 @@ class MakcuLink:
         self.ack_ms = 0.0
         self.last_response = b""
         self._io = threading.RLock()
+        self._move_wait_ms = deque(maxlen=120)
+        self._move_ack_ms = deque(maxlen=120)
+        self._poll_ms = deque(maxlen=120)
         self._err_streak = 0
         self._last_reopen = 0.0
         self._reopen_backoff = 1.0
@@ -249,7 +253,9 @@ class MakcuLink:
         dx, dy = int(dx), int(dy)
         if dx == 0 and dy == 0:
             return True
+        wait_start = time.perf_counter()
         with self._io:
+            self._move_wait_ms.append((time.perf_counter() - wait_start) * 1000.0)
             if not self._ensure_open():
                 return False
             for attempt in (1, 2):
@@ -257,7 +263,9 @@ class MakcuLink:
                 ok, _ = self._exchange(f"km.move({dx},{dy})", expect_value=False)
                 if ok:
                     self.moves += 1
-                    self._note_ok((time.perf_counter() - t0) * 1000)
+                    ms = (time.perf_counter() - t0) * 1000.0
+                    self._move_ack_ms.append(ms)
+                    self._note_ok(ms)
                     return True
                 reason = self.last_response[:120]
                 now = time.perf_counter()
@@ -332,11 +340,17 @@ class MakcuLink:
                 for name, part in zip(names, parts):
                     lines = [ln.strip() for ln in part.decode("ascii", "replace").splitlines()]
                     lines = [ln for ln in lines if ln and not _is_event(ln)]
-                    # 只认数字行：混进来的事件行/回显都不能当成按键状态
-                    numeric = [ln for ln in lines if ln.lstrip("-").isdigit()]
-                    values[name] = int(numeric[-1]) if numeric else 0
+                    # 每个槽必须是本键的精确回显和唯一合法值；缺值绝不能伪造成松开。
+                    command = f"km.{name}()"
+                    if (len(lines) != 2 or lines[0] != command
+                            or lines[1] not in ("0", "1", "2", "3")):
+                        self._note_error("批量查询回显/值不匹配")
+                        return None
+                    values[name] = int(lines[1])
                 self.queries += 1
-                self._note_ok((time.perf_counter() - t0) * 1000)
+                ms = (time.perf_counter() - t0) * 1000.0
+                self._poll_ms.append(ms)
+                self._note_ok(ms)
                 return values
             except Exception as exc:                       # noqa: BLE001
                 self.last_response = bulk
@@ -355,21 +369,31 @@ class MakcuLink:
             return ("OK: " if ok else "FAIL: ") + " | ".join(rest)
 
     def verify(self) -> float:
-        if not self.identity_verified:
-            raise MakcuError("尚未确认 MAKCU 设备身份")
-        old = self.timeout
-        self.timeout = 0.4
-        try:
-            t0 = time.perf_counter()
-            ok, _ = self._exchange("km.move(0,0)", expect_value=False)
-            if not ok:
-                detail = self.last_response.decode("replace").strip()
-                raise MakcuError("零位移命令没有完整应答" + (f"：{detail[:120]!r}" if detail else ""))
-            return (time.perf_counter() - t0) * 1000
-        finally:
-            self.timeout = old
+        # 零位移探测也是完整串口事务，必须和按键/移动互斥。
+        with self._io:
+            if not self.identity_verified:
+                raise MakcuError("尚未确认 MAKCU 设备身份")
+            old = self.timeout
+            self.timeout = 0.4
+            try:
+                t0 = time.perf_counter()
+                ok, _ = self._exchange("km.move(0,0)", expect_value=False)
+                if not ok:
+                    detail = self.last_response.decode("replace").strip()
+                    raise MakcuError("零位移命令没有完整应答" + (f"：{detail[:120]!r}" if detail else ""))
+                return (time.perf_counter() - t0) * 1000
+            finally:
+                self.timeout = old
 
     def stats(self) -> dict:
         return {"moves": self.moves, "clicks": self.clicks, "errors": self.errors,
                 "queries": self.queries, "ack_ms": round(self.ack_ms, 2),
-                "open": self.is_open, "identity": self.identity}
+                "open": self.is_open, "identity": self.identity,
+                "move_lock_wait_p95_ms": self._p95(self._move_wait_ms),
+                "move_ack_p95_ms": self._p95(self._move_ack_ms),
+                "poll_p95_ms": self._p95(self._poll_ms)}
+
+    @staticmethod
+    def _p95(values) -> float:
+        sample = sorted(tuple(values))
+        return round(sample[(95 * len(sample) + 99) // 100 - 1], 3) if sample else 0.0

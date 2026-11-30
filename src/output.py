@@ -12,6 +12,7 @@ from __future__ import annotations
 import socket
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass, field
 
 
@@ -281,6 +282,7 @@ class AimOutput:
         self._fail_streak = 0
         self.fail_limit = 5
         self._io_lock = threading.RLock()
+        self._successful_moves = deque(maxlen=1024)
 
     # ---- 生命周期 ----
     def open(self) -> bool:
@@ -338,6 +340,7 @@ class AimOutput:
             return 0, 0
         self._fail_streak = 0
         self.faulted = False
+        self._successful_moves.append(time.perf_counter())
         self.out_x += dx
         self.out_y += dy
         self.sent_px = (self.sens.counts_to_px(dx, zoom), self.sens.counts_to_px(dy, zoom))
@@ -362,6 +365,18 @@ class AimOutput:
             self._last_click = False
             print("[output] 输出链路已恢复，故障标记清除", flush=True)
             return True
+
+    def motion_snapshot(self) -> dict:
+        """最近一秒成功的非零输出；请求、失败、量化为零均不计数。"""
+        now = time.perf_counter()
+        recent = [t for t in tuple(self._successful_moves) if now - 1.0 <= t <= now]
+        intervals = sorted((b - a) * 1000.0 for a, b in zip(recent, recent[1:]))
+        link = getattr(self.backend, "link", None)
+        return {"successful_rate": len(recent), "interval_samples": len(intervals),
+                "interval_p95_ms": round(intervals[(95 * len(intervals) + 99) // 100 - 1], 3) if intervals else None,
+                "interval_max_ms": round(intervals[-1], 3) if intervals else None,
+                "last_move_age_ms": round((now - self._successful_moves[-1]) * 1000.0, 3) if self._successful_moves else None,
+                "link": link.stats() if link is not None else {}}
 
     def quant_report(self) -> dict:
         tot_in = abs(self.in_x) + abs(self.in_y)

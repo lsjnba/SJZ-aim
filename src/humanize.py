@@ -437,10 +437,19 @@ class Humanizer:
         amp = math.hypot(sx, sy)
         raw = math.hypot(err_x, err_y)
 
+        # 位置贴住不等于目标静止：先计算本帧速度前馈，不能在死区内把它吞掉。
+        fx = fy = 0.0
+        if self.direct_ff > 0.0:
+            fx = max(min(vel_x, self.direct_ff_max_px_s), -self.direct_ff_max_px_s) * dt * self.direct_ff
+            fy = max(min(vel_y, self.direct_ff_max_px_s), -self.direct_ff_max_px_s) * dt * self.direct_ff
         if amp <= self.dz_exit:
             self._in_dz = True
-            return AimCommand(0.0, 0.0, "hold", err_px=raw)
-        self._in_dz = False
+            # 沿用现有死区抑制静止/小速度噪声；明显移动时只前馈，不叠加位置修正。
+            if math.hypot(fx, fy) <= self.dz_exit:
+                return AimCommand(0.0, 0.0, "hold", err_px=raw)
+            sx = sy = amp = 0.0
+        else:
+            self._in_dz = False
 
         tau = max(self.direct_tau_ms, 8.0) / 1000.0
         alpha = min(dt / tau, self.direct_alpha_max) * self.direct_gain
@@ -472,9 +481,7 @@ class Humanizer:
         # 速度前馈：目标每秒移动多少像素，准星就同步移动多少。
         # 纯比例控制对移动目标必然有稳态滞后（误差 = 速度/增益），
         # 加前馈后滞后接近 0 —— 这才是"吸附感"，而不是靠把增益拉满。
-        if self.direct_ff > 0.0 and (vel_x or vel_y):
-            fx = max(min(vel_x, self.direct_ff_max_px_s), -self.direct_ff_max_px_s) * dt * self.direct_ff
-            fy = max(min(vel_y, self.direct_ff_max_px_s), -self.direct_ff_max_px_s) * dt * self.direct_ff
+        if fx or fy:
             total = math.hypot(dx + fx, dy + fy)
             if total > self.max_step[key] > 0:
                 sc = self.max_step[key] / total
@@ -554,7 +561,9 @@ class Humanizer:
     @property
     def emit_rate(self) -> float:
         """最近 1 秒实际下了多少次鼠标修正（受档位上限约束）。"""
-        return float(len(self._emit_times))
+        # 空闲也应过期；兼容离线测试使用向前推进的合成时间戳。
+        cut = max(time.perf_counter(), self._last_ts) - 1.0
+        return float(sum(t >= cut for t in tuple(self._emit_times)))
 
     @property
     def stats(self) -> dict:

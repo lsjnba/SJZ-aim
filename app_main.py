@@ -1694,6 +1694,8 @@ class MainWindow(QMainWindow):
                   f"状态={snap['state']} 目标数={snap['tracks']} 已锁定={snap['target_id']} "
                   f"误差={snap['err_px']:.1f}px 目标点抖动={snap.get('jitter_px', 0):.1f}px 下发={snap['counts']} "
                   f"下发速率={snap.get('emit_rate', 0):.0f}/秒 推理={lat['detect']:.1f}毫秒 "
+                  f"下发间隔P95={(snap.get('output_motion') or {}).get('interval_p95_ms')}毫秒 "
+                  f"串口锁等待P95={((snap.get('output_motion') or {}).get('link') or {}).get('move_lock_wait_p95_ms')}毫秒 "
                   f"端到端={lat['total_ms']:.1f}毫秒 档位={snap['profile']} "
                   f"模式={snap.get('mode_label')} 按住={held} armed={snap['armed']} "
                   f"暂停={snap['paused']} 故障={snap.get('fault') or '无'}", flush=True)

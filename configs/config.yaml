@@ -298,10 +298,11 @@ hotkey:
   backend: makcu
   # 【实测】这台固件的 km.buttons() 恒为 0、km.buttons(1) 事件流不推送物理按键，
   # 唯一可用的是单键查询。批量写一次 5 个键 14.8ms 收齐。
-  # left/right 每轮都查（决定要不要锁），middle/ms1/ms2 每 full_every 轮查一次。
+  # left/right 每轮都查；middle/ms1/ms2 均摊到 full_every 轮，避免五键批量阻塞。
+  # 2026-11-30 合成回归验证：默认三轮查询数不变，最大单批5→3；待硬件复测。
   keys: [left, right, middle, ms1, ms2]
   poll_ms: 14              # 每轮最少间隔
-  full_every: 3            # 每 3 轮做一次全键扫描
+  full_every: 3            # 慢键分散到最多 3 轮内覆盖，不再周期性集中扫五键
   stale_ms: 200            # 超过这个时间没拿到按键状态 -> 一律当作全松开并停输出
   require: [trigger, pause]
 

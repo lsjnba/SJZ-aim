@@ -593,6 +593,7 @@ class AimPipeline:
             r = self.result if result is None else result
         lat = r.hud.get("latency") or self.latency.snapshot()
         zs = r.zoom_state or self._zoom_state
+        motion = self.output.motion_snapshot()
         return {
             "steps": self.steps,
             "curve": {"kind": self.humanizer.curve_kind, "strength": self.humanizer.curve_strength, "duration_scale": self.humanizer.curve_duration_scale},
@@ -637,7 +638,8 @@ class AimPipeline:
             "mode": self.mode,
             "mode_label": self.mode_cfg.get("label", (weapons_mod.MODES.get(self.mode or "", {}) or {}).get("label", "未按键")),
             "profile": self.humanizer.profile,
-            "emit_rate": self.humanizer.emit_rate,
+            "emit_rate": motion["successful_rate"],
+            "output_motion": motion,
             "profile_stats": self.humanizer.stats,
             "model": ({
                 "id": self.model.id, "rank": self.model.rank,
