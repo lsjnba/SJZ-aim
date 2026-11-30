@@ -24,6 +24,8 @@ from makcu_selftest import Sim  # noqa: E402
 def run(seconds: float = 6.0, hold: bool = True) -> tuple[dict, dict]:
     sim = Sim()
     cfg = cfg_mod.load("configs/config.yaml")
+    cfg.set_path("hotkey.backend", "none")
+    cfg.set_path("bindings.games." + cfg.get_path("game.id", "delta_force"), {"enable": False, "rules": []})
     cfg.set_path("capture.backend", "mock")
     # 让目标出现在准星附近，否则选靶层会一直判"视野内无目标"
     cfg.set_path("capture.mock.spawn_near_center", True)

@@ -16,6 +16,7 @@ import socket
 import struct
 import threading
 import time
+import json
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +39,7 @@ class ShmCapture(CaptureBase):
     def __init__(self, cfg: dict | None = None):
         cfg = cfg or {}
         self.path = str(cfg.get("shm_path", "/tmp/dfaim_frame.shm"))
+        self.first_frame_timeout = float(cfg.get("first_frame_timeout_s", 5.0))
         self.width = int(cfg.get("width", 1920))
         self.height = int(cfg.get("height", 1080))
         self._reader = None
@@ -48,6 +50,8 @@ class ShmCapture(CaptureBase):
         self.frames = 0
         self.transit_ms = 0.0
         self._first = threading.Event()
+        self._producer_status = {}
+        self._status_checked_at = 0.0
 
     def start(self) -> None:
         from .shm import ShmReader
@@ -62,17 +66,18 @@ class ShmCapture(CaptureBase):
                 time.sleep(0.2)
         if self._reader is None:
             raise RuntimeError(
-                f"共享内存 {self.path} 打不开（{last}）。先在 Terminal 运行 "
-                f"df-aim/启动采集桥.command（--transport shm）")
+                f"尚未建立采集画面通道 {self.path}（{last}）。请先启动采集桥；"
+                f"采集桥会在收到真实首帧后创建共享内存。查看设备页/采集日志，不要据此判断主屏分辨率不支持。")
         self._stop.clear()
         self._thread = threading.Thread(target=self._loop, name="shm", daemon=True)
         self._thread.start()
         # 陈旧文件 / 服务端没在跑 的典型症状：连上了但永远没有新帧
-        if not self._first.wait(timeout=1.5):
+        if not self._first.wait(timeout=self.first_frame_timeout):
             self.stop()
             raise RuntimeError(
-                f"共享内存 {self.path} 里没有新帧：采集桥没在跑（或已退出）。\n"
-                f"双击 df-aim/启动采集桥.command，看到 'shm ready' 后再启动本程序。")
+                f"采集通道已存在，但没有收到新视频帧。采集桥可能仍在等待HDMI信号，"
+                f"也可能已退出或被其他应用占用；请查看设备页的真实状态。"
+                f"不会自动改用摄像头或模拟画面。")
 
     def _loop(self) -> None:
         assert self._reader is not None
@@ -105,8 +110,16 @@ class ShmCapture(CaptureBase):
             self._reader = None
 
     def stats(self) -> dict:
+        now = time.monotonic()
+        if now - self._status_checked_at >= 1:
+            self._status_checked_at = now
+            try:self._producer_status = json.loads(Path(self.path + ".status.json").read_text())
+            except (OSError,ValueError):self._producer_status = {}
+        status = self._producer_status
+        fps = status.get("measured_fps") if status.get("event") == "stats" else None
+        if status.get("event") in ("waiting","stopped","error"):fps = 0.0
         return {"shm_frames": self.frames, "shm_transit_ms": round(self.transit_ms, 2),
-                "shm_path": self.path}
+                "shm_path": self.path, "producer_fps": fps, "producer_state": status.get("event")}
 
 
 class BridgeCapture(CaptureBase):

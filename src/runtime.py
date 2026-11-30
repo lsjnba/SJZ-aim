@@ -4,7 +4,7 @@ import json,os,shutil,sys,tempfile
 from pathlib import Path
 
 APP_NAME='视觉控制台'
-APP_VERSION='0.2.1'
+APP_VERSION='0.3.0'
 BUNDLE_ID='com.lsjnba.sjzaim'
 SOURCE_ROOT=Path(__file__).resolve().parents[1]
 
@@ -47,3 +47,8 @@ def task_command(task:str,args:list[str]):
     if is_frozen():return sys.executable,['--task',task,*args]
     script={'model-catalog':'model_catalog.py','capture-server':'capture_server.py','onnx-check':'packaging_onnx_check.py'}[task]
     return sys.executable,[str(SOURCE_ROOT/'tools'/script),*args]
+
+def native_capture_path():
+    """Only locate our built helper; never compile/download executables at runtime."""
+    return (Path(sys._MEIPASS)/'native/capture_native' if is_frozen()
+            else SOURCE_ROOT/'build/native/capture_native')

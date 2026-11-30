@@ -14,7 +14,7 @@ python3.12 -m venv .venv
 bash packaging/build_macos.sh
 ```
 
-产物：`dist/视觉控制台.app`，`release/VisionConsole-0.2.1-macOS-arm64.dmg` 和对应 `.sha256`。
+产物：`dist.noindex/视觉控制台.app`，`release/VisionConsole-0.2.6-macOS-arm64.dmg` 和对应 `.sha256`。
 脚本生成原生几何图标、打包默认元数据与第三方许可、临时签名并验证、生成只读压缩DMG并检查校验和。
 `prepare.py` 会从固定上游标签下载缺失的许可文本；不下载执行代码。
 PyInstaller 及其 hooks 是构建依赖，不是产品功能依赖。
@@ -39,3 +39,9 @@ Qt/PySide 动态链接，使用 LGPLv3，允许为调试库修改逆向/重链�
 覆盖App签名、包内Python依赖、可写数据、保留用户配置、冻结目录子任务、真实CoreML推理、四页GUI、null输出和mock采集桥。
 报告在 `reports/local/package_validation.json`，临时副本路径在报告内。
 这些检查不等于从互联网下载后的Gatekeeper验收，不连接真实采集卡/鼠标硬件，不证明模型实战精度。
+
+## 原生采集组件
+
+构建机需要Xcode命令行工具/Swift编译器；安装后不需要外部Swift或Python。`build_capture_native.sh`生成arm64/macOS26组件，随App打包并签名。真实首帧前不会报告就绪；不会自动改系统权限、Windows显示或回退本机摄像头。
+
+构建产物与DMG暂存目录使用 .noindex 后缀，避免 Spotlight/应用搜索把开发副本当成另一个正式应用。只保留 /Applications/视觉控制台.app 作为日常入口；备份保留在 .noindex 目录，不删除用户配置、模型或录像。

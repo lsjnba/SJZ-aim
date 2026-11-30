@@ -5,12 +5,12 @@ import subprocess,os,json,sys,plistlib,shutil,tempfile,time,hashlib,argparse
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--dmg',type=Path,default=root/'release/VisionConsole-0.2.1-macOS-arm64.dmg')
+parser.add_argument('--dmg',type=Path,default=root/'release/VisionConsole-0.2.6-macOS-arm64.dmg')
 parser.add_argument('--model',type=Path,required=True,help='local Delta01 fixture, five classes: enemy/head/teammate/bot/downed')
 parser.add_argument('--out',type=Path,default=root/'reports/local/package_validation.json')
 args=parser.parse_args();args.out=args.out.resolve();args.out.parent.mkdir(parents=True,exist_ok=True)
 records=[];result={};mount=None
-scratch=Path(tempfile.mkdtemp(prefix='vc-install-',dir='/tmp'));data=scratch/'data';data.mkdir();env={'HOME':str(Path.home()),'PATH':'/usr/bin:/bin','TMPDIR':'/tmp'}
+scratch=Path(tempfile.mkdtemp(prefix='vc-install-',suffix='.noindex',dir='/tmp'));data=scratch/'data';data.mkdir();env={'HOME':str(Path.home()),'PATH':'/usr/bin:/bin','TMPDIR':'/tmp'}
 def run(args,timeout=120,expected=0):
  p=subprocess.run(list(map(str,args)),cwd='/tmp',env=env,text=True,capture_output=True,timeout=timeout)
  records.append({'command':list(map(str,args)),'cwd':'/tmp','env':env,'stdout':p.stdout,'stderr':p.stderr,'exit_status':p.returncode});print(args[0],args[-2:],p.returncode,flush=True)
@@ -39,6 +39,9 @@ try:
  assert versions and max(versions)<=minimum,f'Native binary minimum {max(versions)} exceeds declared {minimum}'
  result['compatibility']={'declared_minimum':declared,'observed_maximum':'.'.join(map(str,max(versions))),'native_files_checked':len(native)}
  binary=app/'Contents/MacOS/视觉控制台';base=[binary,'--data-dir',data]
+ helper=app/'Contents/Frameworks/native/capture_native'
+ assert helper.is_file(),'Missing native capture helper'
+ p=run([helper,'--self-test']);native_check=json.loads(p.stdout);assert native_check['shared_memory_selftest'] and not native_check['camera_opened'];result['native_capture_helper']=native_check
  run(base+['--packaging-check',data/'check.json']);check=json.loads((data/'check.json').read_text());assert check['frozen'] and check['config_writable'] and all(str(app) in p for p in check['modules'].values());result['independent_runtime']=check
  config=data/'configs/config.yaml';config.write_text(config.read_text()+'\n# verification upgrade marker\n');config_hash=hashlib.sha256(config.read_bytes()).hexdigest();run(base+['--packaging-check',data/'check2.json']);assert hashlib.sha256(config.read_bytes()).hexdigest()==config_hash;result['user_config_preserved']=True
  run(base+['--task','model-catalog','list']);model=args.model.resolve(strict=True)
@@ -68,4 +71,5 @@ except Exception as error:
  result['passed']=False;result['error']=str(error);raise
 finally:
  if mount:run(['hdiutil','detach',mount])
+ if 'app' in locals() and app.exists():run(['/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister','-u',app])
  args.out.write_text(json.dumps({'result':result,'commands':records},ensure_ascii=False,indent=2));print(json.dumps(result,ensure_ascii=False,indent=2))

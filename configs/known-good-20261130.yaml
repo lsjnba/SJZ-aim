@@ -1,0 +1,186 @@
+# 2026-11-30 用户反馈“现在用着还不错”的参数快照；仅作记录，不自动加载。
+# 已排除配对密钥、串口、机器绝对路径；不是新的出厂默认值。
+game:
+  id: delta_force
+humanize:
+  curve:
+    kind: min_jerk
+    strength: 1.0
+    duration_scale: 1.0
+  max_speed_px_s: 1500
+  reaction_mu: 0.05
+  reaction_sigma: 0.22
+  reaction_floor: 0.11
+  reaction_ceiling: 0.42
+  tracking_reaction_scale: 0.45
+  max_step_hip: 80.0
+  max_step_ads: 110
+  ease_hip: 0.24
+  ease_ads: 0.26
+  direct_gain: 0.95
+  direct_smooth: 8.0
+  direct_tau_ms: 26
+  direct_max_speed_px_s: 6500
+  direct_max_step_px: 160
+  direct_dir_cos: 1.01
+  direct_alpha_max: 0.35
+  direct_dir_release_px: 10
+  flick:
+    enable: true
+    min_duration: 0.1
+    max_duration: 0.3
+    overshoot: 1.06
+    settle_ms: 60
+  tremor:
+    enable: true
+    amp_px: 0.55
+    freqs:
+    - 3.1
+    - 5.7
+    - 8.3
+  fatigue:
+    enable: true
+    half_life_min: 25
+    max_penalty: 0.35
+  miss:
+    base: 0.04
+    fatigue_gain: 0.3
+  quota:
+    enable: true
+    max_lock_ms: 1500
+    cooldown_ms: 220
+    per_minute: 60
+  profile: direct
+  direct_ff: 1.0
+  direct_ff_max_px_s: 1200
+aim:
+  fov_px: 100.0
+  screen_edge_margin: 12
+  deadzone_px: 1.5
+  stickiness_px: 140.0
+  min_dwell_ms: 600
+  switch_margin: 1.4
+  sens:
+    dpi: 800
+    cm360_hip: 26.9
+    fallback_counts_per_px: 1.1
+    zoom_profiles:
+      hip:
+        fov: 90.0
+        mult: 1.0
+      ads:
+        fov: 75.0
+        mult: 0.85
+      scope2:
+        fov: 55.0
+        mult: 0.6
+      scope4:
+        fov: 35.0
+        mult: 0.45
+      scope6:
+        fov: 25.0
+        mult: 0.35
+  part:
+    mode: auto
+    head_slice: 0.22
+    chest_slice: 0.45
+    aim_y_ratio_body: 0.15
+    switch_penalty: 0.35
+    lock_ms: 600
+    hysteresis: 0.15
+  threat:
+    conf: 1.0
+    size: 0.8
+    center: 0.6
+    lateral: 0.4
+    occlusion: 1.2
+    edge: 1.5
+    current_bonus: 0.5
+  filter:
+    alpha: 0.25
+    beta: 0.04
+    carry_px: 30.0
+game_overrides:
+  delta_force:
+    aim.fov_px: 100.0
+    detect.onnx.conf: 0.28
+    aim.deadzone_px: 1.5
+    aim.stickiness_px: 140.0
+    humanize.max_step_hip: 80.0
+    humanize.max_step_ads: 110.0
+    humanize.ease_hip: 0.9
+    humanize.ease_ads: 0.8974
+    humanize.reaction_mu: 0.05
+    humanize.profile: direct
+    aim.sens.dpi: 1000.0
+    aim.sens.cm360_hip: 26.9
+    aim.part.aim_y_ratio_body: 0.13
+    humanize.curve.kind: min_jerk
+    humanize.curve.strength: 1.0
+    humanize.curve.duration_scale: 1.0
+bindings:
+  games:
+    delta_force:
+      enable: true
+      rules:
+      - id: 829bcfe7c3284804af59ec2e4ea7ff8a
+        name: 按住左键锁定
+        enabled: true
+        key: mouse.left
+        action: aim
+        parameters:
+          humanize.profile: direct
+          aim.fov_px: 100.0
+          detect.onnx.conf: 0.28
+          aim.deadzone_px: 1.5
+          aim.stickiness_px: 140.0
+          humanize.max_step_hip: 80.0
+          humanize.max_step_ads: 110.0
+          humanize.ease_hip: 0.9
+          humanize.ease_ads: 0.8974
+          humanize.reaction_mu: 0.05
+          aim.part.aim_y_ratio_body: 0.13
+          aim.sens.dpi: 1000.0
+          aim.sens.cm360_hip: 26.9
+          humanize.curve.kind: min_jerk
+          humanize.curve.strength: 1.0
+          humanize.curve.duration_scale: 1.0
+        recoil: false
+        trigger:
+          enable: false
+          radius_px: 12
+          err_tolerance_px: 14
+          settle_frames: 2
+          first_shot_ms: 40
+          burst:
+            shots: 5
+            interval_ms: 90
+            rest_ms: 200
+modes:
+  rifle_key: mouse.left
+  sniper_key: mouse.right
+input:
+  pause_key: mouse.middle
+  cycle_key: ''
+  trigger_key: ''
+detect:
+  backend: onnx
+  model_id: '01'
+capture:
+  backend: bridge
+  bridge:
+    width: 1920
+    height: 1080
+    fps: 60
+    device_name: Live Gamer Ultra-Video
+hotkey:
+  backend: makcu
+  keys:
+  - left
+  - right
+  - middle
+  - ms1
+  - ms2
+  poll_ms: 14
+  full_every: 3
+  stale_ms: 200

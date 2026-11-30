@@ -59,6 +59,9 @@ class TargetSelector:
         self.chest_slice = float(part.get("chest_slice", 0.45))
         self.aim_y_ratio_body = float(part.get("aim_y_ratio_body", 0.15))
         self.switch_penalty = float(part.get("switch_penalty", 0.35))
+        # 部位切换迟滞：框高变化不到 15% 且未超过锁定时长，就不许换部位
+        self.part_lock_s = float(part.get("lock_ms", 600)) / 1000.0
+        self.part_hysteresis = float(part.get("hysteresis", 0.15))
         th = cfg.get("threat") or {}
         self.w = {k: float(th.get(k, d)) for k, d in
                   dict(conf=1.0, size=0.8, center=0.6, lateral=0.4,
@@ -70,8 +73,19 @@ class TargetSelector:
         self.current_id: int | None = None
         self._current_since: float = 0.0
         self.stale_grace = float(cfg.get("stale_grace_ms", 140)) / 1000.0
+        # alpha-beta（g-h）跟踪滤波器：对目标点做位置+速度估计，把检测框抖当噪声滤掉。
+        # 这是 Kalman 在匀速模型下的闭式简化，成熟跟踪器的标准做法。
+        # alpha 越小越稳越滞后；beta 让它在目标持续移动时跟着加速，不至于拖后腿。
+        filt = cfg.get("filter") or {}
+        self.ab_alpha = float(filt.get("alpha", 0.30))
+        self.ab_beta = float(filt.get("beta", 0.06))
+        self._ab: dict[int, dict] = {}
+        # ID 抖动时继承上一段轨迹的状态：同一目标被跟踪器换 ID 不该让准星跳
+        self.ab_carry_px = float(filt.get("carry_px", 30.0))
+        self._ab_last: dict | None = None
+        self._ab_vel: tuple[float, float] = (0.0, 0.0)
         self._cache: dict[int, tuple[Track, str]] = {}
-        self._part_lock: dict[int, tuple[str, float]] = {}
+        self._part_lock: dict[int, tuple[str, float, float]] = {}
 
     # ---------------- 几何 ----------------
     @staticmethod
@@ -138,6 +152,7 @@ class TargetSelector:
     # ---------------- 部位 ----------------
     def _aim_part(self, t: Track, dist_px: float, ts: float) -> str:
         d = t.det
+        h = max(d.h, 1.0)
         if self.part_mode in PART_OFFSETS:
             part = self.part_mode
         else:
@@ -149,12 +164,18 @@ class TargetSelector:
                 part = "chest"
             else:
                 part = "body"
-        # 部位锁：防止一帧头一帧身
+        # 部位锁：防止一帧头一帧身。框高没明显变化就不许换，否则 Y 轴会一格一格跳。
         prev = self._part_lock.get(t.id)
-        if prev and prev[0] != part and (ts - prev[1]) < 0.25:
-            part = prev[0]
+        if prev is not None:
+            p_part, p_ts, p_h = prev
+            stable = (ts - p_ts) < self.part_lock_s
+            size_same = abs(h - p_h) / max(p_h, 1.0) < self.part_hysteresis
+            if p_part != part and stable and size_same:
+                part = p_part
+            else:
+                self._part_lock[t.id] = (part, ts, h)
         else:
-            self._part_lock[t.id] = (part, ts)
+            self._part_lock[t.id] = (part, ts, h)
         return part
 
     def _part_y(self, t: Track, part: str) -> float:
@@ -166,6 +187,44 @@ class TargetSelector:
             return d.y1 + h * min(self.chest_slice, 0.8) * 0.75
         # body：兼容旧的 aim_y_ratio_body（0.15 表示框顶往下 15%）
         return d.y1 + h * max(min(self.aim_y_ratio_body, 1.0), 0.0)
+
+    # ---------------- 目标点平滑 ----------------
+    def _smooth_point(self, tid: int, x: float, y: float, ts: float) -> tuple[float, float]:
+        st = self._ab.get(tid)
+        if st is None:
+            prev = self._ab_last
+            if (prev is not None and ts - prev["t"] < 0.35
+                    and math.hypot(x - prev["x"], y - prev["y"]) < self.ab_carry_px):
+                # 新 ID 但位置接得上 -> 当作同一个人，继承位置和速度
+                st = {"x": prev["x"], "y": prev["y"], "vx": prev["vx"], "vy": prev["vy"],
+                      "t": prev["t"], "seen": ts}
+                self._ab[tid] = st
+            else:
+                st = {"x": x, "y": y, "vx": 0.0, "vy": 0.0, "t": ts, "seen": ts}
+                self._ab[tid] = st
+                return x, y
+        dt = ts - st["t"]
+        st["seen"] = ts
+        if dt <= 0.0 or dt > 0.5:
+            st.update(x=x, y=y, vx=0.0, vy=0.0, t=ts)
+            return x, y
+        # 先按速度外推，再用测量残差修正（g-h 滤波）
+        px = st["x"] + st["vx"] * dt
+        py = st["y"] + st["vy"] * dt
+        rx, ry = x - px, y - py
+        nx = px + self.ab_alpha * rx
+        ny = py + self.ab_alpha * ry
+        st["vx"] = st["vx"] + self.ab_beta * rx / dt
+        st["vy"] = st["vy"] + self.ab_beta * ry / dt
+        st["x"], st["y"], st["t"] = nx, ny, ts
+        self._ab_last = st
+        # 前馈用滤波后的速度：原始最小二乘速度抖得多，直接喂给前馈会把抖动放大
+        self._ab_vel = (st["vx"], st["vy"])
+        # 丢掉久未出现的轨迹
+        if len(self._ab) > 64:
+            for key in [k for k, v in self._ab.items() if ts - v["seen"] > 2.0]:
+                self._ab.pop(key, None)
+        return nx, ny
 
     # ---------------- 主入口 ----------------
     def select(self, tracks: list[Track], shape: tuple[int, int], ts: float,
@@ -221,6 +280,8 @@ class TargetSelector:
             dxp = kx - t.det.cx
             px = t.det.cx + max(min(dxp, t.det.w), -t.det.w)
             predicted = abs(dxp) > 0.5
+        px, py = self._smooth_point(t.id, px, py, ts)
+        vx, vy = self._ab_vel
         self._cache[t.id] = (t, part)
         aim = AimTarget(track=t, point_x=px, point_y=py, part=part, score=score,
                         dist_px=math.hypot(px - cx, py - cy),
@@ -248,3 +309,4 @@ class TargetSelector:
         self.current_id = None
         self._current_since = 0.0
         self._part_lock.clear()
+        self._ab.clear()

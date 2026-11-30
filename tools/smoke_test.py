@@ -98,6 +98,9 @@ def main() -> int:
     ap.add_argument("--item", default="predict", choices=["predict", "sweep"])
     args = ap.parse_args()
     cfg = cfg_mod.load(args.config)
+    cfg.set_path("hotkey.backend", "none")
+    cfg.set_path("bindings.games." + cfg.get_path("game.id", "delta_force"), {"enable": False, "rules": []})
+    cfg.set_path("output.backend", "null")
     cfg.set_path("capture.backend", "mock")
     cfg.set_path("detect.backend", "mock")
 

@@ -72,3 +72,10 @@ dist/
 release/
 packaging/generated/
 *.dmg
+
+# 本地冻结包输出、系统索引隔离目录及私有配对材料
+dist.noindex/
+*.noindex/
+configs/*.bak*
+configs/*pairing*.json
+*配对*.zip

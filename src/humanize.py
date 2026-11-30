@@ -1,16 +1,4 @@
-"""行为层：反应、拉枪、跟枪、抖动、节流、疲劳。
-
-新增的重点不是"更像人"，而是【降低可检测性】——鼠标输入是这套架构唯一暴露给
-游戏/反作弊的面（推理在 Mac、注入在硬件桥，游戏看不到进程）。可检测性主要来自四条：
-
-  1. 完美周期性：每 33.3ms 一拍、每 7.1ms 一拍 —— 人不会这样
-  2. 高频小幅抖动：框抖直接打进鼠标 —— 频谱上会有尖峰
-  3. 完美收敛：每次都把误差压到 0 —— 人跟枪有 1-3px 稳态残差
-  4. 过快的拉枪：3640px/s 不是人类手速
-
-所以这里提供三档预设：保守 / 均衡 / 激进。
-数值越大越"机器"（更准更跟手），越小越"人"（更钝更容易被检测放过）。
-"""
+"""运动平滑、限速与三种拉枪进度曲线。只描述数学/手感性质，不保证反作弊安全。"""
 from __future__ import annotations
 
 import math
@@ -24,7 +12,7 @@ import numpy as np
 PROFILES: dict[str, dict] = {
     "conservative": {
         "label": "保守",
-        "desc": "最像人：强平滑、死区大、修正次数少、拉枪限速。最不容易被行为检测盯上，但手感最钝。",
+        "desc": "强平滑：死区较大、修正次数较少、拉枪限速，手感较钝；不代表反作弊安全。",
         "smooth_min_cutoff": 1.0, "smooth_beta": 0.015,
         "dz_enter": 6.0, "dz_exit": 2.5,
         "sched_min_ms": 30.0, "sched_max_ms": 45.0, "max_per_s": 20,
@@ -41,6 +29,16 @@ PROFILES: dict[str, dict] = {
         "tremor_amp": 0.55, "tremor_resample_s": 3.0,
         "residual_keep": 1.2, "overshoot_p": 0.12,
         "max_speed_px_s": 1400.0, "reaction_mu": 0.24,
+    },
+    "direct": {
+        "label": "直锁",
+        "desc": "不做反应延迟、不做开锁冷却、不故意打偏、不加抖动；每帧按比例把准星压到目标点上。要的就是锁得住。",
+        "smooth_min_cutoff": 12.0, "smooth_beta": 0.5,
+        "dz_enter": 1.2, "dz_exit": 0.5,
+        "sched_min_ms": 0.0, "sched_max_ms": 0.0, "max_per_s": 240,
+        "tremor_amp": 0.0, "tremor_resample_s": 1.0,
+        "residual_keep": 0.0, "overshoot_p": 0.0,
+        "max_speed_px_s": 9000.0, "reaction_mu": 0.0,
     },
     "aggressive": {
         "label": "激进",
@@ -114,6 +112,17 @@ def _min_jerk(u: float) -> float:
     return 10 * u ** 3 - 15 * u ** 4 + 6 * u ** 5
 
 
+CURVE_CHOICES = [("min_jerk", "最小跃度（默认）"), ("cosine", "余弦缓入缓出"), ("smoothstep", "平滑阶跃")]
+
+def curve_progress(u, kind="min_jerk", strength=1.0):
+    if kind not in dict(CURVE_CHOICES): raise ValueError("未知拉枪曲线")
+    if not math.isfinite(u) or not math.isfinite(strength) or not 0 <= strength <= 1: raise ValueError("无效曲线输入")
+    u = min(max(u, 0.0), 1.0)
+    if kind == "min_jerk": shaped = _min_jerk(u)
+    elif kind == "cosine": shaped = (1-math.cos(math.pi*u))/2
+    else: shaped = u*u*(3-2*u)
+    return (1-strength)*u + strength*shaped
+
 class Humanizer:
     def __init__(self, cfg: dict | None = None):
         cfg = cfg or {}
@@ -128,6 +137,12 @@ class Humanizer:
         self.ease = {"hip": float(cfg.get("ease_hip", 0.30)),
                      "ads": float(cfg.get("ease_ads", 0.34))}
         fl = cfg.get("flick") or {}
+        curve = cfg.get("curve") or {}
+        self.curve_kind = str(curve.get("kind", "min_jerk"))
+        self.curve_strength = float(curve.get("strength", 1.0))
+        self.curve_duration_scale = float(curve.get("duration_scale", 1.0))
+        curve_progress(.5, self.curve_kind, self.curve_strength)
+        if not math.isfinite(self.curve_duration_scale) or not .5 <= self.curve_duration_scale <= 2: raise ValueError("拉枪时长倍率应为0.5–2")
         self.flick_enable = bool(fl.get("enable", True))
         self.flick_min = float(fl.get("min_duration", 0.10))
         self.flick_max = float(fl.get("max_duration", 0.30))
@@ -154,6 +169,33 @@ class Humanizer:
         tr = cfg.get("tremor") or {}
         self.tremor_freqs = list(tr.get("freqs", [3.1, 5.7, 8.3]))
         self.tremor_enable = bool(tr.get("enable", True))
+        # 直锁：不节流、不冷却、不故意打偏、不加抖动。人味开关全部让位给"锁得住"。
+        self.direct = self.profile == "direct"
+        # 增益 1.0 在灵敏度稍偏时就是每帧过冲一下，看起来就是"左右晃"。
+        # 0.85 左右是阻尼收敛：几帧内贴住目标且不来回打摆。
+        self.direct_gain = float(cfg.get("direct_gain", 0.85))
+        self.direct_smooth = float(cfg.get("direct_smooth", 4.0))
+        # 追踪时间常数：每帧压掉 dt/tau 的剩余误差。越小越猛，越大越柔。
+        self.direct_tau_ms = float(cfg.get("direct_tau_ms", 40.0))
+        # 速度上限（px/秒）：远距离拉枪的上限，防止一帧跳太狠
+        self.direct_max_speed = float(cfg.get("direct_max_speed_px_s", 3200.0))
+        # 单帧绝对上限（px）：只是保险，正常时比例控制先到
+        self.direct_max_step = float(cfg.get("direct_max_step_px", 120.0))
+        # 方向粘性：cos 阈值越大越"认死方向"，0.85 ≈ 32°
+        self.direct_dir_cos = float(cfg.get("direct_dir_cos", 0.85))
+        # 误差小于这个值就放开方向锁，允许细修
+        self.direct_dir_release_px = float(cfg.get("direct_dir_release_px", 10.0))
+        # 速度前馈系数：1.0 = 完全跟随目标速度；0 = 关闭（纯比例，会有滞后）
+        self.direct_ff = float(cfg.get("direct_ff", 1.0))
+        self.direct_ff_max_px_s = float(cfg.get("direct_ff_max_px_s", 1200.0))
+        # 每帧最多走掉剩余误差的这个比例。没有这个上限，帧间隔一变大（低帧率）
+        # alpha 会饱和到 1.0 = 零阻尼，灵敏度差一点就会无限振荡。
+        self.direct_alpha_max = float(cfg.get("direct_alpha_max", 0.5))
+        # 振荡自检：误差在运动方向上的投影反复变号 = 过冲，自动降增益
+        self._osc_scale = 1.0
+        self._proj_signs: list[int] = []
+        if not (0.2 <= self.direct_gain <= 1.2):
+            self.direct_gain = 0.85
 
         self.rng = np.random.default_rng(2024)
         self._oe_x = OneEuro(self.smooth_min_cutoff, self.smooth_beta)
@@ -176,11 +218,15 @@ class Humanizer:
         self._tremor_at = 0.0
         self._tremor_phase = [0.0, 1.1, 2.3]
         self._tremor_scale = 1.0
+        self._dir_c: tuple[float, float] | None = None
+        self._osc_scale = 1.0
+        self._proj_signs = []
 
     # ---------------- 预设 ----------------
     def apply_profile(self, name: str) -> None:
         p = PROFILES.get(name) or PROFILES["conservative"]
         self.profile = name
+        self.direct = name == "direct"
         self.smooth_min_cutoff = float(p["smooth_min_cutoff"])
         self.smooth_beta = float(p["smooth_beta"])
         self.dz_enter = float(p["dz_enter"])
@@ -228,7 +274,7 @@ class Humanizer:
         os_ = self.overshoot * float(self.rng.uniform(0.85, 1.15))
         if self.rng.random() < self.overshoot_p:
             os_ += 0.03
-        self._flick = {"err0": err, "t0": ts, "T": T, "pos": err, "os": os_}
+        self._flick = {"err0": err, "t0": ts, "T": T * self.curve_duration_scale, "pos": err, "os": os_}
 
     # ---------------- 调度 ----------------
     def _schedule_ok(self, ts: float) -> bool:
@@ -247,7 +293,8 @@ class Humanizer:
 
     # ---------------- 主循环 ----------------
     def step(self, err_x: float, err_y: float, ts: float, zoom: str = "hip",
-             target_id: int | None = None) -> AimCommand:
+             target_id: int | None = None,
+             vel_x: float = 0.0, vel_y: float = 0.0) -> AimCommand:
         dt = max(ts - self._last_ts, 1e-4) if self._last_ts else 1 / 120.0
         self._last_ts = ts
         key = "ads" if zoom != "hip" else "hip"
@@ -264,14 +311,16 @@ class Humanizer:
         if target_id != self._tid:
             tracking = self._tid is not None
             self._tid = target_id
-            self._engage_at = ts + self._reaction_s(tracking)
+            self._engage_at = ts if self.direct else ts + self._reaction_s(tracking)
             self._lock_start = self._engage_at
-            self._bias = float(self.rng.uniform(0.80, 0.92)) if self._roll_miss() else 1.0
+            self._bias = 1.0 if self.direct else (
+                float(self.rng.uniform(0.80, 0.92)) if self._roll_miss() else 1.0)
             self._miss = self._bias < 0.95
             self._flick = None
             self._in_dz = True
             self._oe_x.reset()
             self._oe_y.reset()
+            self._dir_c = None
             self._engagements.append(ts)
             cut = ts - 60.0
             self._engagements = [t for t in self._engagements if t >= cut]
@@ -281,7 +330,7 @@ class Humanizer:
                               reaction_left_ms=(self._engage_at - ts) * 1000.0,
                               err_px=float(np.hypot(err_x, err_y)), miss=self._miss)
 
-        if self.quota_enable:
+        if self.quota_enable and not self.direct:
             if ts < self._cool_until:
                 return AimCommand(0.0, 0.0, "cool", err_px=float(np.hypot(err_x, err_y)),
                                   miss=self._miss)
@@ -294,11 +343,25 @@ class Humanizer:
                 self._engagements.clear()
                 return AimCommand(0.0, 0.0, "cool")
 
-        # 1) 平滑：把框抖从鼠标信号里拿掉
-        sx = self._oe_x(err_x, dt)
-        sy = self._oe_y(err_y, dt)
-        amp = math.hypot(sx, sy)
+        if self.direct:
+            return self._step_direct(err_x, err_y, ts, dt, key, vel_x, vel_y)
+
+        # 1) 平滑：只用来吃框抖。大误差必须直通，否则滤波延迟会把"锁"变成"慢慢挪"。
         raw_amp = math.hypot(err_x, err_y)
+        if self.direct:
+            self._oe_x.min_cutoff = self._oe_y.min_cutoff = self.direct_smooth
+            if raw_amp > self.direct_bypass_px:
+                # 大误差：完全不过滤，一帧一帧按 max_step 全力压过去
+                sx, sy = err_x, err_y
+                self._oe_x.reset()
+                self._oe_y.reset()
+            else:
+                sx = self._oe_x(err_x, dt)
+                sy = self._oe_y(err_y, dt)
+        else:
+            sx = self._oe_x(err_x, dt)
+            sy = self._oe_y(err_y, dt)
+        amp = math.hypot(sx, sy)
 
         # 2) 迟滞死区：进出用不同阈值，避免在阈值附近高频开关
         if self._in_dz:
@@ -313,8 +376,8 @@ class Humanizer:
         if amp <= self.residual_keep + self.dz_enter:
             return AimCommand(0.0, 0.0, "hold", err_px=raw_amp, miss=self._miss)
 
-        # 4) 节流：随机间隔 + 每秒上限，破掉完美周期性
-        if not self._schedule_ok(ts):
+        # 4) 节流：随机间隔 + 每秒上限，破掉完美周期性（直锁每帧都发）
+        if not self.direct and not self._schedule_ok(ts):
             return AimCommand(0.0, 0.0, "wait", err_px=raw_amp, miss=self._miss)
 
         tx = sx * self._bias
@@ -322,7 +385,7 @@ class Humanizer:
         amp2 = math.hypot(tx, ty)
 
         # 5) 大误差：minimum-jerk 拉枪
-        if self.flick_enable and amp2 > 55.0:
+        if self.flick_enable and not self.direct and amp2 > 55.0:
             plan = self._flick
             if plan is None or abs(plan["err0"] - amp2) > plan["err0"] * 0.5:
                 self._plan_flick(amp2, ts)
@@ -330,7 +393,7 @@ class Humanizer:
             assert plan is not None
             u = (ts - plan["t0"]) / max(plan["T"], 1e-3)
             end = -plan["err0"] * (plan["os"] - 1.0)
-            pval = plan["err0"] + (end - plan["err0"]) * _min_jerk(u)
+            pval = plan["err0"] + (end - plan["err0"]) * curve_progress(u, self.curve_kind, self.curve_strength)
             prev = plan["pos"]
             plan["pos"] = pval
             step = prev - pval
@@ -342,12 +405,101 @@ class Humanizer:
             return AimCommand(dx, dy, "flick", err_px=raw_amp, miss=self._miss)
 
         self._flick = None
-        gain = self.ease[key] * min(max(amp2 / 10.0, 0.22), 1.0) * (1.0 - self.fatigue() * 0.25)
+        if self.direct:
+            self._emit_times.append(ts)
+            while self._emit_times and self._emit_times[0] < ts - 1.0:
+                self._emit_times.popleft()
+        if self.direct:
+            # 远处/大误差全力追；贴住之后用 direct_gain 阻尼，避免每帧过冲变成左右晃
+            ramp = min(max((amp2 - 12.0) / 60.0, 0.0), 1.0)
+            gain = self.direct_gain + (1.0 - self.direct_gain) * ramp
+        else:
+            gain = (
+            self.ease[key] * min(max(amp2 / 10.0, 0.22), 1.0) * (1.0 - self.fatigue() * 0.25))
         dx = tx * gain
         dy = ty * gain
         dx, dy = self._clamp(dx, dy, key, ts)
         dx, dy = self._tremor(dx, dy, ts)
         return AimCommand(dx, dy, "track", err_px=raw_amp, miss=self._miss)
+
+    # ---------------- 直锁：比例追踪 ----------------
+    def _step_direct(self, err_x: float, err_y: float, ts: float, dt: float,
+                     key: str, vel_x: float = 0.0, vel_y: float = 0.0) -> AimCommand:
+        """远快近慢的比例追踪：每帧压掉剩余误差的固定比例。
+
+        为什么不用"单帧限幅"：限幅在误差大时把每帧都截成同一个数 -> 纯匀速冲过去，
+        手感是"直勾勾平移"。这里改成 step = 误差 × (dt/tau)：误差越大，单帧走得越多，
+        速度随距离线性衰减，且 step 永远小于剩余误差，所以不会越过目标点来回打摆。
+        """
+        self._oe_x.min_cutoff = self._oe_y.min_cutoff = self.direct_smooth
+        sx = self._oe_x(err_x, dt)
+        sy = self._oe_y(err_y, dt)
+        amp = math.hypot(sx, sy)
+        raw = math.hypot(err_x, err_y)
+
+        if amp <= self.dz_exit:
+            self._in_dz = True
+            return AimCommand(0.0, 0.0, "hold", err_px=raw)
+        self._in_dz = False
+
+        tau = max(self.direct_tau_ms, 8.0) / 1000.0
+        alpha = min(dt / tau, self.direct_alpha_max) * self.direct_gain
+
+        # 过冲自检：把"剩余误差"投影到上一次的移动方向上。
+        # 投影变号说明已经越过目标点，连续翻转就把增益压下来。
+        if self._dir_c is not None:
+            proj = err_x * self._dir_c[0] + err_y * self._dir_c[1]
+            if abs(proj) > self.dz_exit:
+                self._proj_signs.append(1 if proj > 0 else -1)
+                if len(self._proj_signs) > 6:
+                    self._proj_signs.pop(0)
+                flips = sum(1 for a, b in zip(self._proj_signs, self._proj_signs[1:]) if a != b)
+                if flips >= 2:
+                    self._osc_scale = max(0.35, self._osc_scale * 0.75)   # 过冲：变柔
+                elif flips == 0:
+                    self._osc_scale = min(1.0, self._osc_scale * 1.03 + 0.01)  # 稳：慢慢恢复
+        alpha *= self._osc_scale
+        step = amp * alpha
+        if dt > 1e-5 and step / dt > self.direct_max_speed:
+            step = self.direct_max_speed * dt
+        if step > self.direct_max_step:
+            step = self.direct_max_step
+        step = min(step, amp)                      # 永不越过目标点
+
+        k = step / max(amp, 1e-6)
+        dx, dy = sx * k, sy * k
+
+        # 速度前馈：目标每秒移动多少像素，准星就同步移动多少。
+        # 纯比例控制对移动目标必然有稳态滞后（误差 = 速度/增益），
+        # 加前馈后滞后接近 0 —— 这才是"吸附感"，而不是靠把增益拉满。
+        if self.direct_ff > 0.0 and (vel_x or vel_y):
+            fx = max(min(vel_x, self.direct_ff_max_px_s), -self.direct_ff_max_px_s) * dt * self.direct_ff
+            fy = max(min(vel_y, self.direct_ff_max_px_s), -self.direct_ff_max_px_s) * dt * self.direct_ff
+            total = math.hypot(dx + fx, dy + fy)
+            if total > self.max_step[key] > 0:
+                sc = self.max_step[key] / total
+                dx, dy = (dx + fx) * sc, (dy + fy) * sc
+            else:
+                dx, dy = dx + fx, dy + fy
+
+        # 方向锁定：路径歪歪扭扭的根源是"每帧按抖动的框重算方向"。
+        # 这里把方向做成有惯性的：新方向与原方向夹角小于约 30° 就继续走原方向，
+        # 只有目标真的换了方位才翻转。贴脸（<10px）时放开，允许细修。
+        m = math.hypot(dx, dy)
+        if m > 1e-6:
+            ux, uy = dx / m, dy / m
+            if amp < self.direct_dir_release_px:
+                self._dir_c = None
+            elif self._dir_c is None or (ux * self._dir_c[0] + uy * self._dir_c[1]) < self.direct_dir_cos:
+                self._dir_c = (ux, uy)
+            else:
+                ux, uy = self._dir_c
+                dx, dy = ux * m, uy * m
+
+        self._emit_times.append(ts)
+        while self._emit_times and self._emit_times[0] < ts - 1.0:
+            self._emit_times.popleft()
+        return AimCommand(dx, dy, "track", err_px=raw)
 
     # ---------------- 限速 ----------------
     def _clamp(self, dx: float, dy: float, key: str, ts: float) -> tuple[float, float]:
@@ -367,7 +519,7 @@ class Humanizer:
 
     # ---------------- 抖动 ----------------
     def _tremor(self, dx: float, dy: float, ts: float) -> tuple[float, float]:
-        if not self.tremor_enable or not self.tremor_freqs:
+        if self.direct or not self.tremor_enable or not self.tremor_freqs:
             return dx, dy
         if ts - self._tremor_at > self.tremor_resample_s:
             self._tremor_at = ts

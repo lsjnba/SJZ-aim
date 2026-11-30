@@ -3,6 +3,7 @@ import importlib.metadata as metadata,json,shutil,subprocess,sys,urllib.request
 from pathlib import Path
 from PIL import Image,ImageDraw
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'packaging/generated';OUT.mkdir(parents=True,exist_ok=True)
+subprocess.run(['bash',str(ROOT/'packaging/build_capture_native.sh')],check=True)
 icons=OUT/'AppIcon.iconset';icons.mkdir(exist_ok=True)
 for size in [16,32,128,256,512]:
  for scale in [1,2]:
@@ -16,7 +17,7 @@ for size in [16,32,128,256,512]:
   image.save(icons/f'icon_{size}x{size}{"@2x" if scale==2 else ""}.png')
 subprocess.run(['iconutil','-c','icns',str(icons),'-o',str(OUT/'AppIcon.icns')],check=True)
 resources=OUT/'default_resources'
-for rel in ['configs/config.yaml','configs/games.yaml','models/registry.yaml','models/rankings.json']:
+for rel in ['configs/config.yaml','configs/games.yaml','models/registry.yaml','models/rankings.json','windows/Windows输入桥.ps1','windows/启动Windows输入桥.cmd','windows/使用说明.txt']:
  target=resources/rel;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(ROOT/rel,target)
 licenses=resources/'licenses';licenses.mkdir(exist_ok=True);rows=[]
 for name in ['onnxruntime','opencv-python','numpy','PySide6','PySide6_Essentials','shiboken6','PyYAML','pyserial','Pillow']:

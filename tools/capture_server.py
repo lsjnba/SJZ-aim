@@ -22,6 +22,7 @@ import struct
 import sys
 import threading
 import time
+import subprocess
 from collections import deque
 from pathlib import Path
 
@@ -71,19 +72,43 @@ class Client(threading.Thread):
             pass
 
 
-def pick_index() -> int:
-    """有权限时自动挑 1080p 那台；没权限就退回 1 并让 open_source 报错说明原因。"""
+def pick_index(device_name: str = "Live Gamer Ultra-Video") -> int:
+    """Exact named selection only; never open cameras to discover their identities."""
+    from src import perm
+    matches = [d for d in perm.list_devices() if d.get("name") == device_name]
+    if len(matches) != 1:
+        raise RuntimeError(f"未唯一找到目标采集卡 {device_name}（{len(matches)}台）；不会回退到本机摄像头。")
+    return int(matches[0]["index"])
+
+
+def run_native(args) -> int:
+    from src.runtime import native_capture_path
+    helper = native_capture_path()
+    if not helper.is_file():
+        raise RuntimeError("缺少原生采集组件，请重新构建；不会回退到摄像头或模拟画面。")
+    command = [str(helper), "--name", args.device_name, "--width", str(args.width),
+               "--height", str(args.height), "--fps", str(args.fps), "--shm", args.shm,
+               "--status", args.shm + ".status.json", "--seconds", str(args.seconds)]
+    if args.device_uid:
+        command += ["--uid", args.device_uid]
+    child = subprocess.Popen(command)
+    previous = {}
+    timers = []
+    def stop(signum, _frame):
+        if child.poll() is None:
+            child.terminate()
+            timer = threading.Timer(2.5, lambda: child.kill() if child.poll() is None else None)
+            timer.daemon = True; timers.append(timer); timer.start()
     try:
-        from src import perm
-        devs = perm.list_devices()
-        cand = [d for d in devs if d["w"] >= 1280]
-        if cand:
-            return int(cand[0]["index"])
-        if devs:
-            return int(devs[0]["index"])
-    except Exception:
-        pass
-    return 1
+        for sig in (signal.SIGTERM, signal.SIGINT): previous[sig] = signal.signal(sig, stop)
+        return child.wait()
+    finally:
+        if child.poll() is None:
+            child.terminate()
+            try: child.wait(timeout=3)
+            except subprocess.TimeoutExpired: child.kill(); child.wait()
+        for sig, handler in previous.items(): signal.signal(sig, handler)
+        for timer in timers: timer.cancel()
 
 
 def open_source(kind: str, index: int, w: int, h: int, fps: int, fourcc: str):
@@ -116,6 +141,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", default="uvc", choices=["uvc", "mock"])
     ap.add_argument("--index", default="auto", help="auto 或具体序号")
+    ap.add_argument("--device-name", default="Live Gamer Ultra-Video")
+    ap.add_argument("--device-uid", default="")
     ap.add_argument("--width", type=int, default=1920)
     ap.add_argument("--height", type=int, default=1080)
     ap.add_argument("--fps", type=int, default=60)
@@ -128,6 +155,11 @@ def main() -> int:
     ap.add_argument("--max-fps", type=float, default=0.0, help="0=不节流，跟随源帧率")
     ap.add_argument("--seconds", type=float, default=0.0, help=">0 时跑完自动退出（自测用）")
     args = ap.parse_args()
+
+    if args.source == "uvc" and sys.platform == "darwin":
+        if args.transport != "shm":
+            raise RuntimeError("macOS原生采集目前只支持共享内存传输；不会静默回退其他设备。")
+        return run_native(args)
 
     sock_path = Path(args.socket)
     if sock_path.exists():

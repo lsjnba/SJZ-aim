@@ -19,8 +19,9 @@ game:
 # ============================================================
 # 实测结论（2026-11-28，MacBook Pro M1 Pro + GC553 + 8.2 分钟实战素材）
 # ------------------------------------------------------------
-# 采集：1080p120 YUY2 最优（p50 8.4ms / p90 8.7ms / 0 迟到帧）。
-#       1080p60 模式反而有 24.8% 迟到帧（p90 54ms），别用。
+# 采集：2026-11-29用户确认主屏2K、采集卡HDMI支路60Hz可用；主屏不得降分辨率。
+#       Mac原生1080p60已独立实测；旧OpenCV索引1数据可能来自FaceTime，不能归因GC553。
+#       目标60为采集值，不是Windows主屏刷新率；仍需真实首帧和实测帧率验收。
 #       需要显卡 HDMI→采集卡 与 显示器 设为「复制」，扩展模式采集卡看到的是空桌面。
 # 模型：第 1 名（全局默认）。实战 544 帧：类0 47 个 / 置信 0.84。
 #       第 2 名又慢又看不见（9.7%）；第 3 名为速度备胎（15.1ms）；
@@ -45,6 +46,13 @@ capture:
     shm_path: /tmp/dfaim_frame.shm
     socket: /tmp/dfaim_capture.sock
     connect_timeout_s: 2.0
+    # 已完成原生格式实测；软件集成必须再次验证，不把配置值当实测帧率。
+    device_name: Live Gamer Ultra-Video
+    device_uid: ''          # 留空时要求名称唯一；不保存随USB拓扑变化的旧uniqueID
+    width: 1920
+    height: 1080
+    fps: 60
+    first_frame_timeout_s: 5.0
   queue_size: 1            # 只保留最新帧，低延迟的关键
   # 【已实测·保持 null】裁 640/960 后 FOV 内框数 0.13 → 0.01/帧，且推理不变快。
   # 这些模型是在"1920 缩到 640"的画面上训练的，裁剪会把目标放大 3 倍 = 分布外输入。
@@ -57,8 +65,8 @@ capture:
     index: 0
     width: 1920
     height: 1080
-    fps: 120               # 【已实测】1080p60 有 24.8% 迟到帧（p90 54ms），120 模式 p90 8.7ms / 0 迟到
-    fourcc: YUY2
+    fps: 60                # 兼容旧入口；macOS采集桥使用上方bridge配置和原生组件
+    fourcc: NV12
   replay:
     path: replay/delta_force/game_20261128_132351.mp4
     loop: true
@@ -118,7 +126,7 @@ predict:
     pos: 12.0              # px/s^2 级的加速度噪声
     vel: 900.0
   measure_noise: 6.0       # px，检测框抖动
-  max_extrapolate_ms: 120  # 外推上限，超过就当目标丢了，别瞎推
+  max_extrapolate_ms: 60  # 外推上限，超过就当目标丢了，别瞎推
   bullet_speed_mps: 480    # 5.56 量级；狙击另配
   zero_range_m: 100
 
@@ -160,11 +168,14 @@ aim:
 
 # 两种瞄准模式：按住 rifle_key 用步枪参数（小范围），按住 sniper_key 用狙击参数（大范围）
 # 两个模式共用同一个模型，切换不重载、不卡顿
+# 本机只有一个 MAKCU、键盘在游戏机上，所以默认全部落在鼠标物理键上。
 modes:
-  rifle_key: f
-  sniper_key: g
+  rifle_key: mouse.left
+  sniper_key: mouse.right
 
 humanize:
+  # 曲线仅控制大幅拉枪进度；未验证反作弊安全性。
+  curve: {kind: min_jerk, strength: 1.0, duration_scale: 1.0}
   # 行为档位：conservative(保守) | balanced(均衡) | aggressive(激进)
   # 【已实测】三档实际下发频率：保守 15-19 次/秒、均衡 18-25、激进 28-40
   # 影响：平滑强度、死区迟滞、修正频率上限、抖动谱、拉枪限速 —— 越保守越不像机器，但手感越钝
@@ -184,6 +195,27 @@ humanize:
     settle_ms: 60
   max_step_hip: 26         # px/帧（采集像素）
   max_step_ads: 38
+  # 直锁档的阻尼增益：1.0 = 每帧全力修正，灵敏度稍偏就会每帧过冲（左右晃）；
+  # 0.85 是几帧内贴住且不打摆。嫌跟得慢就调到 0.95，嫌晃就调到 0.7。
+  direct_gain: 0.85
+  # 追踪时间常数（毫秒）：每帧压掉 dt/tau 的剩余误差。40 = 平滑拉枪；25 更猛；60 更柔
+  direct_tau_ms: 40
+  # 远距离速度上限（像素/秒）与单帧绝对上限（像素）
+  direct_max_speed_px_s: 3200
+  direct_max_step_px: 120
+  # 方向粘性：cos 阈值，越大越"认死方向"（0.9 ≈ 26°，不轻易改向 = 不歪）
+  direct_dir_cos: 0.85
+  # 误差小于这个值就放开方向锁，允许最后细修
+  direct_dir_release_px: 10
+  # 每帧最多压掉剩余误差的比例。帧率越低越重要：没有它 alpha 会饱和到 1.0 = 零阻尼，
+  # 灵敏度差一点就会无限振荡（就是"乱晃"）。0.5 在灵敏度偏 2.5 倍时仍然稳定。
+  direct_alpha_max: 0.5
+  # 速度前馈：目标每秒移动多少像素，准星就同步跟多少。
+  # 纯比例控制对移动目标必然有稳态滞后（误差≈速度/增益），这是"吸附力弱"的真正原因。
+  direct_ff: 1.0
+  direct_ff_max_px_s: 1200
+  # 方向滤波截止频率（只吃框抖，越小越稳越滞后）
+  direct_smooth: 8.0
   ease_hip: 0.30
   ease_ads: 0.34
   tremor:
@@ -212,11 +244,16 @@ trigger:
   burst: { shots: 3, interval_ms: 95, rest_ms: 260 }
   cooldown_ms: 90
   keys:
-    hold: f              # 触发键（按住才生效）
-    pause: f8            # 全局急停
+    hold: mouse.left     # 触发键（按住才生效）
+    pause: mouse.middle  # 全局急停（中键单击）
 
 recoil:
-  enable: false
+  enable: false           # 界面「鼠标输入 / 总开关」页可随时开关
+  # 前馈下压：按住开火时按这个速度把准星往下压，补偿枪口上扬。
+  # 压多了准星往下沉，压少了还会上扬；步枪一般 90–160，机枪 160–240。
+  down_px_per_s: 120
+  ramp_ms: 150            # 从按下到满速的爬升时间
+  max_px_per_s: 220       # 速度上限
   pattern:                 # 每发下压量（采集像素），按武器配
     - [0.0, 1.6]
     - [0.3, 2.1]
@@ -247,16 +284,34 @@ output:
     baud: 115200
   makcu:
     port: /dev/cu.usbmodem*        # CH343
-    baud: 4000000
-    read_timeout_ms: 20
+    baud: 115200          # 连接时用设备身份探测115200/4M；不自动改硬件波特率
+    read_timeout_ms: 60
     require_ack: true
   kmbox:
     host: 192.168.1.100
     port: 9000
 
+# 输入来源。makcu = 直接读 MAKCU 上的物理鼠标按键（本机唯一接线方式，不需要键盘、
+# 不需要 Windows 端任何程序）；windows = 游戏机网络输入桥；auto = Mac 本机键鼠；
+# none = 不读实体输入。
 hotkey:
-  backend: auto            # auto | pynput | quartz | none
+  backend: makcu
+  # 【实测】这台固件的 km.buttons() 恒为 0、km.buttons(1) 事件流不推送物理按键，
+  # 唯一可用的是单键查询。批量写一次 5 个键 14.8ms 收齐。
+  # left/right 每轮都查（决定要不要锁），middle/ms1/ms2 每 full_every 轮查一次。
+  keys: [left, right, middle, ms1, ms2]
+  poll_ms: 14              # 每轮最少间隔
+  full_every: 3            # 每 3 轮做一次全键扫描
+  stale_ms: 200            # 超过这个时间没拿到按键状态 -> 一律当作全松开并停输出
   require: [trigger, pause]
+
+# 只用鼠标的功能键（没有键盘也能全部操作）
+input:
+  pause_key: mouse.middle    # 中键单击 = 总开关（暂停/恢复），替代 F8
+  # 侧键切档/切扳机默认留空：实战里侧键容易被误触，一按就把直锁换成均衡，
+  # 表现就是"突然不锁了"。要启用就填 mouse.back / mouse.forward。
+  cycle_key: ""
+  trigger_key: ""
 
 hud:
   show_fov: true
@@ -271,3 +326,13 @@ log:
   dir: logs
   record_overlay: false
   level: info
+
+# 命名参数方案库：configs/profiles.yaml；按游戏独立保存。仅合成/离线验证，非实战标定。
+profile_selection: {}
+
+# 可扩展按键规则（按游戏隔离）。默认关闭，保留原 F/G；仅本机键鼠，真实硬件待联调。
+bindings:
+  games: {}
+
+# Windows 输入桥：只转发当前按住状态；配对密钥由设备页生成。连接须实机验收。
+# hotkey.remote 默认 UDP39741 / 250ms过期，配置项默认值见 src/config.py。

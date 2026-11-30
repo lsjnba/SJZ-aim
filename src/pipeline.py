@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import math
 import threading
 import copy
 import queue
@@ -57,7 +58,13 @@ class AimPipeline:
         initial_overrides = dict(cfg.get("user_overrides") or {})
         initial_overrides.update((cfg.get("game_overrides") or {}).get(cfg.get_path("game.id","delta_force"),{}))
         self._overrides = {}
-        for path,value in initial_overrides.items():self.set_parameter(path,value)
+        self._binding_parameters = {}
+        for path,value in initial_overrides.items():
+            try:
+                self.set_parameter(path,value)
+            except Exception as exc:                      # noqa: BLE001
+                # 单个越界的历史参数绝不能导致"程序起不来"
+                print(f"[pipeline] 忽略无效参数 {path}={value!r}：{exc}", flush=True)
         cap_cfg = cfg.get("capture") or {}
         self.capture = cap_mod.build(cap_cfg)
         shape = (getattr(self.capture, "height", 1080), getattr(self.capture, "width", 1920))
@@ -90,12 +97,30 @@ class AimPipeline:
             (cfg.get("aim") or {}).get("deadzone_px", 2.5))
         self.output = out_mod.build(cfg.get("output"), self.sens)
         hk = cfg.get("hotkey") or {}
+        # MAKCU 输入和输出必须是同一个串口对象：一个端口只有一个读窗口。
+        link = getattr(self.output.backend, "link", None)
+        self._input_error = ""
+        try:
+            provider = keys_mod.build(hk, link=link)
+        except Exception as exc:                          # noqa: BLE001
+            self._input_error = f"输入来源不可用：{exc}"
+            provider = keys_mod.NullKeys()
+        inp = cfg.get("input") or {}
+        default_pause = "mouse.middle" if str(hk.get("backend", "")).lower() == "makcu" else "f8"
         self.keys = keys_mod.HoldState(
-            provider=keys_mod.build(hk),
-            keys={"rifle": str(cfg.get_path("modes.rifle_key", "f")),
-                  "sniper": str(cfg.get_path("modes.sniper_key", "g"))},
-            pause_key=str((cfg.get("trigger") or {}).get("keys", {}).get("pause", "f8")),
+            provider=provider,
+            keys={"rifle": str(cfg.get_path("modes.rifle_key", "mouse.left")),
+                  "sniper": str(cfg.get_path("modes.sniper_key", "mouse.right"))},
+            pause_key=str(inp.get("pause_key") or default_pause),
+            cycle_key=str(inp.get("cycle_key") or ""),
+            trigger_key=str(inp.get("trigger_key") or ""),
         )
+        self._profile_cycle = 0
+        self._trigger_cycle = 0
+        # 鼠标前侧键的静音开关：默认不静音，总开关仍以 trigger.enable 为准
+        self._trigger_toggle = True
+        from .bindings import game_bindings, validate_bindings
+        self.keys.custom = validate_bindings(game_bindings(cfg))
         self.mode: str | None = None
         self.mode_cfg: dict = {}
         self.latency = LatencyLedger(
@@ -106,6 +131,9 @@ class AimPipeline:
         self._stop = threading.Event()
         self._watchdog_thread: threading.Thread | None = None
         self._last_frame_seen = time.perf_counter()
+        self._last_recover = 0.0
+        self._jit_hist: list[float] = []
+        self._last_point: tuple[float, float] | None = None
         self._fault = ""
         self._output_lock = threading.RLock()
         self.stale_timeout_s = float((cfg.get("safety") or {}).get("stale_frame_timeout_ms", 250)) / 1000.0
@@ -121,6 +149,9 @@ class AimPipeline:
         self._burst_left = 0
         self._burst_rest_until = 0.0
         self._recoil_token = None
+        self._auto_paused = False
+        self._recoil_since = 0.0
+        self._recoil_out = 0.0
         self._settle_since = None
         self.steps = 0
         self._prepared = False
@@ -136,6 +167,9 @@ class AimPipeline:
 
     def start(self) -> None:
         self.prepare()
+        # 每次启动都从"未暂停"开始：上一次的中键状态不该留到这一局
+        self.keys.paused = False
+        self._auto_paused = False
         self._stop.clear()
         self._fault = ""
         self._last_frame_seen = time.perf_counter()
@@ -156,24 +190,47 @@ class AimPipeline:
                 self._release_output()
                 raise RuntimeError(self._fault)
         self.humanizer.request_release()
+        # 先停输入线程再关串口：否则输入轮询会在 close 之后把端口重新打开
+        self.keys.provider.close()
         self.output.click(False)
         self.output.close()
         self.capture.stop()
         self._prepared = False
-        self.keys.provider.close()
+
+    PROFILE_ORDER = ("direct", "balanced", "aggressive")
+
+    def _apply_mouse_switches(self) -> None:
+        """鼠标侧键切档位 / 开关自动开火。不依赖任何键盘。"""
+        if self.keys.profile_cycle != self._profile_cycle:
+            self._profile_cycle = self.keys.profile_cycle
+            order = list(self.PROFILE_ORDER)
+            current = self.humanizer.profile
+            nxt = order[(order.index(current) + 1) % len(order)] if current in order else order[0]
+            try:
+                self.set_parameter("humanize.profile", nxt)
+                self._apply_pending_parameters()
+            except Exception:                              # noqa: BLE001
+                pass
+        if self.keys.trigger_cycle != self._trigger_cycle:
+            self._trigger_cycle = self.keys.trigger_cycle
+            self._trigger_toggle = not self._trigger_toggle
+            if not self._trigger_toggle and self._firing:
+                self._release_output()
 
     def set_profile(self, name: str) -> None:
         """切换行为档位（保守/均衡/激进）。"""
         self.set_parameter("humanize.profile", name)
 
     def set_parameter(self, path: str, value) -> None:
-        limits = {"detect.onnx.conf":(.05,.9), "aim.fov_px":(60,700),
+        limits = {"humanize.curve.strength":(0,1), "humanize.curve.duration_scale":(.5,2), "detect.onnx.conf":(.05,.9), "aim.fov_px":(60,700),
                   "aim.deadzone_px":(0,12), "aim.stickiness_px":(0,200),
                   "humanize.max_step_hip":(4,80), "humanize.max_step_ads":(4,120),
                   "humanize.ease_hip":(.05,1), "humanize.ease_ads":(.05,1),
                   "humanize.reaction_mu":(.05,.6), "aim.part.aim_y_ratio_body":(0,.9),
                   "aim.sens.dpi":(400,6400), "aim.sens.cm360_hip":(8,80)}
-        if path == "humanize.profile":
+        if path == "humanize.curve.kind":
+            if value not in ("min_jerk", "cosine", "smoothstep"): raise ValueError("未知拉枪曲线")
+        elif path == "humanize.profile":
             if value not in hum_mod.PROFILES:raise ValueError("未知行为档位")
         elif path not in limits or not np.isfinite(float(value)) or not limits[path][0] <= float(value) <= limits[path][1]:
             raise ValueError(f"无效参数：{path}")
@@ -188,10 +245,15 @@ class AimPipeline:
         self.apply_user_overrides()
 
     def apply_user_overrides(self) -> None:
-        values=self._overrides
+        values={**self._overrides, **self._binding_parameters}
         if "humanize.profile" in values:self.humanizer.apply_profile(values["humanize.profile"])
         for path,value in values.items():
             if path == "humanize.profile":continue
+            if path.startswith("humanize.curve."):
+                attribute = {"kind":"curve_kind", "strength":"curve_strength", "duration_scale":"curve_duration_scale"}[path.rsplit(".",1)[1]]
+                if getattr(self.humanizer, attribute) != value:
+                    setattr(self.humanizer, attribute, value); self.humanizer._flick = None
+                continue
             value=float(value)
             if path == "detect.onnx.conf":self.detector.conf=value
             elif path == "aim.fov_px":self.selector.fov_px=value
@@ -225,12 +287,32 @@ class AimPipeline:
         while not self._stop.wait(0.01):
             self.keys.poll()
             if time.perf_counter() - self._last_frame_seen > self.stale_timeout_s:
-                self._fault = "采集断流或处理超时，请排查后重新启动"
+                if not self._fault.startswith("采集断流"):
+                    # 记住"是自动暂停的"，恢复后只解除自己造成的暂停，不动用户手动暂停
+                    self._auto_paused = not self.keys.paused
+                self._fault = "采集断流或处理超时，正在等待画面恢复"
                 self.keys.paused = True
+            elif self._auto_paused and self._fault.startswith("采集断流"):
+                self._auto_paused = False
+                self._fault = ""
+                self.keys.paused = False
+                print("[pipeline] 采集中断已恢复，自动继续", flush=True)
             if self.output.faulted:
-                self._fault = "输出指令失败，请检查设备后重新启动"
-                self.keys.paused = True
-            if self._fault or not self.keys.active:
+                now = time.perf_counter()
+                # 每秒最多试一次自愈；这期间仍然照常释放输出，不跳过安全逻辑
+                if now - self._last_recover >= 1.0:
+                    self._last_recover = now
+                    if self.output.recover():
+                        if self._fault.startswith("输出"):
+                            self._fault = ""
+                        self.keys.paused = False
+                    else:
+                        self._fault = "输出指令失败，正在自动重连 MAKCU"
+                        self.keys.paused = True
+                else:
+                    self._fault = "输出指令失败，正在自动重连 MAKCU"
+                    self.keys.paused = True
+            if self._fault or not self.keys.active or (self._firing and not self.keys.trigger_down):
                 self._release_output()
 
     def _loop(self) -> None:
@@ -268,6 +350,7 @@ class AimPipeline:
             self.sens.width = float(self.shape[1])
             self.selector.current_id = None
         self._apply_pending_parameters()
+        self._apply_mouse_switches()
         self.steps += 1
         if self._watchdog_thread is None or not self._watchdog_thread.is_alive():
             self.keys.poll()
@@ -291,6 +374,33 @@ class AimPipeline:
         self._zoom_state = zs
         zoom = zs.zoom
 
+        # Custom rules are applied before detection/selection; each rule owns its values.
+        aim_rule = trigger_rule = None
+        if self.keys.custom and self.keys.custom["enable"]:
+            aim_rule, trigger_rule = self.keys.selected_rules()
+            mode = ("custom:" + (aim_rule["id"] if aim_rule else "-") + ":" + (trigger_rule["id"] if trigger_rule else "-")) if aim_rule or trigger_rule else None
+        else:
+            mode = self.keys.active_mode()
+        if mode != self.mode:
+            self._release_output()
+            self._binding_parameters = {}
+            if mode and mode.startswith("custom:"):
+                primary = aim_rule or trigger_rule
+                weapons_mod.apply_live(self, "rifle")
+                self._binding_parameters = dict(primary["parameters"])
+                self.apply_user_overrides()
+                self.mode_cfg = {"trigger": (trigger_rule or {}).get("trigger", {"enable": False}),
+                                 "recoil": bool((trigger_rule or aim_rule or {}).get("recoil", False)),
+                                 "label": " / ".join(label + rule["name"] for label, rule in (("锁定：", aim_rule), ("扳机：", trigger_rule)) if rule)}
+                self.mode = mode
+            elif mode:
+                weapons_mod.apply_live(self, mode)
+            else:
+                self.mode = None; self.mode_cfg = {}
+                self.apply_user_overrides()
+                self.humanizer.request_release()
+        armed = mode is not None and not self._fault
+
         # 检测
         with self.latency.measure("detect"):
             dets = det_mod.filter_dets(self.detector.detect(img), self.classes, self.exclude)
@@ -300,16 +410,6 @@ class AimPipeline:
             tracks = self.tracker.update(dets, ts)
             self.predictor.update(tracks, ts)
 
-        # 模式：按住哪个键就用哪套参数（不重建流水线、不重载模型）
-        mode = self.keys.active_mode()
-        if mode != self.mode:
-            if mode:
-                weapons_mod.apply_live(self, mode)
-            else:
-                self.mode = None
-                self.mode_cfg = {}
-                self.humanizer.request_release()
-        armed = mode is not None and not self._fault
         with self.latency.measure("target"):
             aim = self.selector.select(tracks, self.shape, ts, self.predictor,
                                        self.latency.total_ms,
@@ -317,8 +417,10 @@ class AimPipeline:
 
         # 行为
         with self.latency.measure("humanize"):
-            if armed and aim is not None:
-                cmd = self.humanizer.step(aim.err_x, aim.err_y, ts, zoom, aim.track_id)
+            if armed and self.keys.aim_down and aim is not None:
+                cmd = self.humanizer.step(aim.err_x, aim.err_y, ts, zoom, aim.track_id,
+                                          vel_x=getattr(aim, "vx", 0.0),
+                                          vel_y=getattr(aim, "vy", 0.0))
             elif armed:
                 cmd = hum_mod.AimCommand()
                 self.humanizer.request_release()
@@ -326,15 +428,31 @@ class AimPipeline:
                 cmd = hum_mod.AimCommand()
                 self.humanizer.request_release()
 
+        if aim is not None:
+            point = (float(aim.point_x), float(aim.point_y))
+            if self._last_point is not None:
+                self._jit_hist.append(math.hypot(point[0] - self._last_point[0],
+                                                point[1] - self._last_point[1]))
+                if len(self._jit_hist) > 45:
+                    self._jit_hist.pop(0)
+            self._last_point = point
+        else:
+            self._last_point = None
+            self._jit_hist.clear()
+
         # 输出
         counts = (0, 0)
         with self.latency.measure("output"), self._output_lock:
-            armed = armed and self.keys.active and not self._fault and not self._stop.is_set()
-            if armed and cmd.active:
+            armed = armed and self.keys.active_mode() == mode and not self._fault and not self._stop.is_set()
+            if armed and self.keys.aim_down and cmd.active:
                 max_step = self.humanizer.max_step["ads" if zoom != "hip" else "hip"]
-                dx, dy = self.output.move_px(cmd.dx_px, cmd.dy_px, zoom, max_step)
+                rdx, rdy = self._recoil_hold(ts, armed)
+                dx, dy = self.output.move_px(cmd.dx_px + rdx, cmd.dy_px + rdy, zoom, max_step)
                 counts = (dx, dy)
                 self._feed_back(dx, dy, zoom)
+            else:
+                self._recoil_since = 0.0
+                self._recoil_out = 0.0
             firing = self._trigger(aim, ts, armed)
             if self._firing:
                 counts = self._apply_recoil(counts, zoom)
@@ -349,6 +467,7 @@ class AimPipeline:
             "target_id": getattr(aim, "track_id", None),
             "err_px": getattr(aim, "err_px", 0.0),
             "cpp": self.sens.counts_per_px(zoom),
+            "fov_px": self.selector.fov_px,
             "dx": counts[0], "dy": counts[1],
             "paused": self.keys.paused,
             "armed": armed,
@@ -358,8 +477,10 @@ class AimPipeline:
     # ------------------------------------------------------------------ #
     def _trigger(self, aim, ts: float, armed: bool) -> bool:
         cfg = (self.mode_cfg or {}).get("trigger") or (self.cfg.get("trigger") or {})
-        if not (self.cfg.get("trigger") or {}).get("enable", False):
+        if not self._trigger_toggle or not (self.cfg.get("trigger") or {}).get("enable", False):
             cfg = {**cfg, "enable": False}
+        if self.keys.custom and self.keys.custom["enable"]:
+            armed = armed and self.keys.trigger_down and self.keys.active_mode() == self.mode
         if not armed or not cfg.get("enable", False) or aim is None:
             self._settle = 0
             self._settle_since = None
@@ -419,6 +540,34 @@ class AimPipeline:
         except Exception:
             pass
 
+    def _recoil_hold(self, ts: float, armed: bool) -> tuple[float, float]:
+        """按住扳机期间的前馈下压（补偿枪口上扬）。
+
+        为什么必须前馈：后坐力把画面顶上去时，检测框会被顶出搜索范围，反馈回路
+        就断在"目标消失"上 —— 等误差出现再修已经晚了。这里在按住期间直接按
+        速度往下压，反馈误差只负责修残差。
+        """
+        cfg = self.cfg.get("recoil") or {}
+        enabled = bool(cfg.get("enable", False)) and bool((self.mode_cfg or {}).get("recoil", False))
+        if not enabled or not armed or not self.keys.aim_down:
+            self._recoil_since = 0.0
+            self._recoil_out = 0.0
+            return 0.0, 0.0
+        if self._recoil_since <= 0.0:
+            self._recoil_since = ts
+        held = max(ts - self._recoil_since, 0.0)
+        ramp = max(float(cfg.get("ramp_ms", 150)) / 1000.0, 1e-3)
+        rate = float(cfg.get("down_px_per_s", 120.0))
+        peak = float(cfg.get("max_px_per_s", 220.0))
+        # 按下瞬间就带 15% 基准：第一发就已经在补偿，而不是等爬满才开始
+        speed = min(rate * min(max(held / ramp, 0.15), 1.0), peak)
+        dt = ts - getattr(self, "_recoil_last_ts", ts)
+        self._recoil_last_ts = ts
+        dt = min(max(dt, 0.0), 0.05)
+        self._recoil_out = speed * dt
+        # 鼠标 dy 为正 = 往下；枪口上扬 = 画面往下走，所以往正方向补
+        return 0.0, self._recoil_out
+
     def _apply_recoil(self, counts: tuple[int, int], zoom: str) -> tuple[int, int]:
         if not (self.cfg.get("recoil") or {}).get("enable", False):
             return counts
@@ -446,6 +595,7 @@ class AimPipeline:
         zs = r.zoom_state or self._zoom_state
         return {
             "steps": self.steps,
+            "curve": {"kind": self.humanizer.curve_kind, "strength": self.humanizer.curve_strength, "duration_scale": self.humanizer.curve_duration_scale},
             "effective_parameters": {
                 "detect.onnx.conf":float(getattr(self.detector,"conf",self.dcfg.get("onnx",{}).get("conf",.3))),
                 "aim.fov_px":self.selector.fov_px,"aim.deadzone_px":self.humanizer.dz_exit,
@@ -462,9 +612,20 @@ class AimPipeline:
             "state": r.state,
             "armed": r.armed,
             "paused": self.keys.paused,
+            "input": (self.keys.provider.snapshot()
+                      if hasattr(self.keys.provider, "snapshot") else {}),
+            "input_backend": getattr(self.keys.provider, "name", "none"),
+            "input_error": self._input_error,
+            "pause_key": self.keys.pause_key,
+            "cycle_key": self.keys.cycle_key,
+            "trigger_key": self.keys.trigger_key,
+            "trigger_enabled": self._trigger_toggle and bool((self.cfg.get("trigger") or {}).get("enable", False)),
             "target_id": getattr(r.aim, "track_id", None),
             "part": getattr(r.aim, "part", None),
             "err_px": round(getattr(r.aim, "err_px", 0.0), 2),
+            "fov_px": round(self.selector.fov_px, 1),
+            # 目标点逐帧位移的均值：越小越稳。>3px 说明框在抖或部位在跳
+            "jitter_px": round(sum(self._jit_hist) / len(self._jit_hist), 2) if self._jit_hist else 0.0,
             "tracks": len(r.tracks),
             "dets": len(r.dets),
             "counts": r.counts,
@@ -474,7 +635,7 @@ class AimPipeline:
             "sens_table": self.sens.table(),
             "output_stats": vars(self.output.stats),
             "mode": self.mode,
-            "mode_label": (weapons_mod.MODES.get(self.mode or "", {}) or {}).get("label", "未按键"),
+            "mode_label": self.mode_cfg.get("label", (weapons_mod.MODES.get(self.mode or "", {}) or {}).get("label", "未按键")),
             "profile": self.humanizer.profile,
             "emit_rate": self.humanizer.emit_rate,
             "profile_stats": self.humanizer.stats,

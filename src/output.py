@@ -5,7 +5,7 @@
     一次 0.7px 的微调会被 int() 变成 0 直接丢掉 —— 后坐力补偿和跟枪会越走越偏。
     必须把小数残差累积起来（subpixel accumulator），这是"看起来总是差一点"的真凶之一。
   * 官方说带插值的 km.move(x,y,steps) 是坏的（斜向不动），这里只用基础版。
-  * MAKCU 回 EXECUTED 才算下发成功，超时要计数；能测出串口段延迟，喂给延迟账本。
+  * MAKCU 完整应答才算下发成功，超时要计数；能测出串口段延迟，喂给延迟账本。
 """
 from __future__ import annotations
 
@@ -124,95 +124,87 @@ class SerialOutput(OutputBase):
 
 
 class MakcuOutput(OutputBase):
-    """MAKCU 盒子：串口 "km.move(x,y)\\r\\n"，设备回 EXECUTED。"""
+    """MAKCU 盒子：位移/点击走共享链路 MakcuLink，物理按键查询也走同一个串口。"""
+
     name = "makcu"
 
     def __init__(self, cfg: dict | None = None) -> None:
         super().__init__()
-        cfg = cfg or {}
-        self.port = str(cfg.get("port", "/dev/cu.usbmodem"))
-        self.baud = int(cfg.get("baud", 4_000_000))
-        self.timeout = float(cfg.get("read_timeout_ms", 20)) / 1000.0
-        self.require_ack = bool(cfg.get("require_ack", True))
-        self.ser = None
-        self._ack_ema = 0.0
+        from .makcu_link import MakcuLink
+        self.link = MakcuLink(cfg)
+
+    # ---- 兼容旧调用方的属性透传 ----
+    @property
+    def port(self) -> str:
+        return self.link.port
+
+    @port.setter
+    def port(self, value: str) -> None:
+        self.link.port = value
+
+    @property
+    def baud(self) -> int:
+        return self.link.baud
+
+    @baud.setter
+    def baud(self, value: int) -> None:
+        self.link.baud = value
+
+    @property
+    def identity_verified(self) -> bool:
+        return self.link.identity_verified
+
+    @property
+    def protocol(self) -> str:
+        return self.link.protocol
+
+    @property
+    def last_response(self) -> bytes:
+        return self.link.last_response
+
+    @property
+    def require_ack(self) -> bool:
+        return self.link.require_ack
+
+    @property
+    def ser(self):
+        return self.link.ser
 
     def open(self) -> None:
-        """打开串口。4M 波特率在部分 CH343 驱动/系统上会失败，自动降级重试。"""
-        import serial
-        last = None
-        tried = []
-        for baud in [self.baud] + [b for b in (921600, 115200) if b != self.baud]:
-            try:
-                self.ser = serial.Serial(self.port, baud, timeout=self.timeout, write_timeout=self.timeout)
-                self.baud = baud
-                tried.append(f"{baud}成功")
-                print(f"[makcu] 串口已打开 {self.port} @ {baud}"
-                      f"{'（降级）' if baud != 4000000 else ''}", flush=True)
-                break
-            except Exception as e:
-                tried.append(f"{baud}失败({type(e).__name__})")
-                last = e
-                self.ser = None
-        if self.ser is None:
-            raise RuntimeError(f"打开 {self.port} 失败，尝试过: {', '.join(tried)}；"
-                               f"最后错误 {last}")
-        time.sleep(0.05)
-        self.ser.reset_input_buffer()
-
-    def _send(self, line: str) -> tuple[bool, float]:
-        if self.ser is None:
-            return False, 0.0
-        t0 = time.perf_counter()
-        try:
-            self.ser.write(line.encode())
-            if not self.require_ack:
-                return True, (time.perf_counter() - t0) * 1000.0
-            # 必须把整行读完再返回。之前看到 "EXECUTED" 就 break，
-            # 剩下的 "\r\n" 留在缓冲区，下一次读到的就是空行 -> 隔一条失败一条。
-            resp = b""
-            deadline = t0 + self.timeout
-            while time.perf_counter() < deadline:
-                chunk = self.ser.read(1)
-                if not chunk:
-                    continue
-                resp += chunk
-                if resp.endswith(b"\n"):
-                    break
-            ok = b"EXECUTED" in resp
-            ms = (time.perf_counter() - t0) * 1000.0
-            if ok:
-                self._ack_ema = ms if self._ack_ema == 0 else self._ack_ema * 0.8 + ms * 0.2
-                self.stats.ack_ms = self._ack_ema
-            else:
-                self.stats.errors += 1
-            return ok, ms
-        except Exception:
-            self.stats.errors += 1
-            return False, 0.0
+        """设备身份握手成功才算连上；串口能打开不代表波特率正确。"""
+        self.link.open()
+        self.stats.errors = 0
+        print(f"[makcu] 身份已确认 {self.link.port} @ {self.link.baud}（完整提示符应答）", flush=True)
 
     def move(self, dx: int, dy: int) -> bool:
         if dx == 0 and dy == 0:
             return True
-        ok, _ = self._send(f"km.move({dx},{dy})\r\n")
+        ok = self.link.move(dx, dy)
         if ok:
             self.stats.moves += 1
             self.stats.counts_x += dx
             self.stats.counts_y += dy
+            self.stats.ack_ms = self.link.ack_ms
+        else:
+            self.stats.errors += 1
         return ok
 
     def click(self, down: bool) -> bool:
-        ok, _ = self._send(f"km.left({1 if down else 0})\r\n")
+        ok = self.link.click(down)
         if ok:
             self.stats.clicks += 1
+        else:
+            self.stats.errors += 1
         return ok
 
+    def query_buttons(self) -> int | None:
+        return self.link.query_buttons()
+
+    def verify(self) -> float:
+        return self.link.verify()
+
     def close(self) -> None:
-        if self.ser is not None:
-            try:
-                self.ser.close()
-            finally:
-                self.ser = None
+        self.link.close()
 
 
 class KmboxOutput(OutputBase):
@@ -284,7 +276,10 @@ class AimOutput:
         else:
             self.backend = NullOutput()
         self._last_click = False
+        # 单次超时不能永久判死：连续失败到阈值才停，并且可以从看门狗里恢复
         self.faulted = False
+        self._fail_streak = 0
+        self.fail_limit = 5
         self._io_lock = threading.RLock()
 
     # ---- 生命周期 ----
@@ -335,14 +330,38 @@ class AimOutput:
         if dx == 0 and dy == 0:
             return 0, 0
         if not self.backend.move(dx, dy):
-            self.faulted = True
+            self._fail_streak += 1
             self.acc.reset()
             self.sent_px = (0.0, 0.0)
+            if self._fail_streak >= self.fail_limit:
+                self.faulted = True
             return 0, 0
+        self._fail_streak = 0
+        self.faulted = False
         self.out_x += dx
         self.out_y += dy
         self.sent_px = (self.sens.counts_to_px(dx, zoom), self.sens.counts_to_px(dy, zoom))
         return dx, dy
+
+    def recover(self) -> bool:
+        """故障后自愈：探测设备还在不在，通了就清掉故障，不用重启程序。"""
+        if not self.faulted:
+            return True
+        with self._io_lock:
+            try:
+                probe = getattr(self.backend, "verify", None)
+                if probe is not None:
+                    probe()
+                elif not getattr(self.backend, "is_open", True):
+                    return False
+            except Exception:
+                return False
+            self._fail_streak = 0
+            self.faulted = False
+            self.acc.reset()
+            self._last_click = False
+            print("[output] 输出链路已恢复，故障标记清除", flush=True)
+            return True
 
     def quant_report(self) -> dict:
         tot_in = abs(self.in_x) + abs(self.in_y)
@@ -361,8 +380,12 @@ class AimOutput:
                 return True
             if self.backend.click(down):
                 self._last_click = down
+                self._fail_streak = 0
+                self.faulted = False
                 return True
-            self.faulted = True
+            self._fail_streak += 1
+            if self._fail_streak >= self.fail_limit:
+                self.faulted = True
             return False
 
 

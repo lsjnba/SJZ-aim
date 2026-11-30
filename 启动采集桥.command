@@ -11,10 +11,10 @@ clear
   python -VV
   echo
   echo "设备扫描（需要终端有相机权限）："
-  python tools/find_capture.py || true
+  python -c 'from src.perm import camera_status; import json; print(json.dumps(camera_status(),ensure_ascii=False))' || true
   echo
   echo "启动采集桥（写共享内存 /tmp/dfaim_frame.shm）…… 保持这个窗口开着"
-  python tools/capture_server.py --source uvc --index auto --transport shm --fps 120 --max-fps 0
+  python tools/capture_server.py --source uvc --device-name 'Live Gamer Ultra-Video' --transport shm --fps 60 --max-fps 0
   echo
   echo "采集桥退出，退出码 $?"
 } 2>&1 | tee "$LOG"

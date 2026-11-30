@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 import json
@@ -25,6 +26,7 @@ from src import overlay
 from src import weapons
 from src import perm
 from src.games import ROOT, load_games
+from src.runtime import APP_VERSION
 from src.model_catalog import confirm_roles
 from src.ranking import format_features
 from src.pipeline import AimPipeline
@@ -37,7 +39,7 @@ try:
                                    QMainWindow, QPushButton, QScrollArea, QSlider,
                                    QTextEdit, QVBoxLayout, QWidget, QFileDialog, QDialog,
                                    QDialogButtonBox, QTableWidget, QTableWidgetItem, QHeaderView,
-                                   QTabWidget, QSplitter, QFrame)
+                                   QTabWidget, QSplitter, QFrame, QInputDialog, QMessageBox)
     from src.ui_widgets import SpaciousComboBox as QComboBox
     QT_OK = True
 except Exception:  # pragma: no cover
@@ -61,8 +63,8 @@ LAYOUT_CN = {"e2e": "端到端格式", "v8": "标准格式", "v5": "旧版格式
 PART_CN = {"head": "头部", "chest": "胸部", "body": "身体", "auto": "自动"}
 ZOOM_CHOICES = [("自动判断", ""), ("腰射", "hip"), ("开镜", "ads"),
                 ("2 倍镜", "scope2"), ("4 倍镜", "scope4")]
-PROFILE_CHOICES = [("conservative", "保守"), ("balanced", "均衡"),
-                   ("aggressive", "激进")]
+PROFILE_CHOICES = [("direct", "直锁"), ("balanced", "均衡"),
+                   ("aggressive", "激进"), ("conservative", "保守")]
 PROFILE_CN = dict(PROFILE_CHOICES)
 
 SLIDERS = [
@@ -74,13 +76,13 @@ SLIDERS = [
      "误差小于这个值就不动，用来吃掉框的抖动"),
     ("换靶粘滞（像素）", "aim.stickiness_px", 0, 200, 5, 0,
      "新目标要比当前目标近这么多才换，防止来回跳"),
-    ("腰射每步上限（像素）", "humanize.max_step_hip", 4, 80, 1, 0,
+    ("__隐藏__每步上限（腰射）", "humanize.max_step_hip", 4, 80, 1, 0,
      "一次修正最多移动多少像素，越小越平滑"),
-    ("开镜每步上限（像素）", "humanize.max_step_ads", 4, 120, 1, 0,
+    ("每步上限（像素）", "humanize.max_step_ads", 4, 120, 1, 0,
      "同上，开镜状态用"),
-    ("腰射跟枪速度", "humanize.ease_hip", 0.05, 1.0, 0.01, 2,
+    ("__隐藏__跟枪速度（腰射）", "humanize.ease_hip", 0.05, 1.0, 0.01, 2,
      "每帧吃掉误差的比例，越大越跟手、越容易过冲"),
-    ("开镜跟枪速度", "humanize.ease_ads", 0.05, 1.0, 0.01, 2,
+    ("跟枪速度", "humanize.ease_ads", 0.05, 1.0, 0.01, 2,
      "同上，开镜状态用"),
     ("反应延迟中位数（秒）", "humanize.reaction_mu", 0.05, 0.6, 0.01, 2,
      "从发现目标到开始修正的时间，按对数正态分布随机"),
@@ -103,6 +105,22 @@ MEASURED = {
 PENDING_NOTE = "尚未用实战素材验证，属于默认值"
 
 
+class MakcuConnector(QThread):
+    ready = Signal(object, float)
+    failed = Signal(str)
+    def __init__(self, cfg, parent=None):
+        super().__init__(parent)
+        import copy
+        self.cfg = copy.deepcopy(cfg)
+    def run(self):
+        from src.makcu_connection import connect_makcu
+        try:
+            device, ms = connect_makcu(self.cfg)
+            self.ready.emit(device, ms)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
 class PipelineStarter(QThread):
     ready = Signal(object)
     failed = Signal(str)
@@ -115,6 +133,9 @@ class PipelineStarter(QThread):
         try:
             pipe=AimPipeline(self.cfg)
             if not pipe.output.open():raise RuntimeError("输出设备打开失败，保持停止")
+            if pipe.output.backend_name == "makcu":
+                from src.makcu_connection import verify_connection
+                verify_connection(pipe.output.backend)
             pipe.keys.sim_hold=self.sim_hold;pipe.keys.sim_mode=self.sim_mode
             pipe.prepare();self.ready.emit(pipe)
         except Exception as exc:
@@ -136,8 +157,21 @@ class MainWindow(QMainWindow):
         self._starter = None
         self._cancel_start = False
         self._closing = False
+        self._makcu_worker = None
+        self._makcu_device = None
+        self._makcu_cancel = False
+        from src.profiles import ProfileStore
+        self.profile_store = ProfileStore()
         self._bridge_process = None
-        self.setWindowTitle("视觉控制台 · 多游戏模型库")
+        self._bridge_buffer = b""
+        self._bridge_ready = False
+        # 用户点一次启动后，采集桥就绪时自动继续，不再让人回来点第二次
+        self._pending_start = False
+        # 运行时阻止显示器休眠：熄屏会触发 App Nap，把定时器和线程降频，
+        # 表现就是"打一会儿变慢/发顿"，不是逻辑坏了。
+        self._caffeinate = None
+        self._bridge_last_error = ""
+        self.setWindowTitle(f"视觉控制台 v{APP_VERSION} · 多游戏模型库")
         self.setMinimumSize(1120, 720)
         self.setStyleSheet("""
             QWidget { background:#101725; color:#e1e8f2; font-size:12px; }
@@ -156,7 +190,7 @@ class MainWindow(QMainWindow):
             QComboBox:hover,QComboBox:focus { border-color:#65c8b4; }
             QComboBox::drop-down { subcontrol-origin:padding; subcontrol-position:top right; width:28px; border-left:1px solid #334a64; }
             QComboBox QAbstractItemView { background:#172333; border:1px solid #49617b; padding:5px; outline:0; }
-            QDoubleSpinBox { background:#17263a; border:1px solid #3a506c; border-radius:6px; padding:7px 9px; min-height:20px; }
+            QDoubleSpinBox, QLineEdit { background:#17263a; border:1px solid #3a506c; border-radius:6px; padding:7px 9px; min-height:20px; }
             QTextEdit { background:#121d2d; border:1px solid #2f425b; border-radius:7px; padding:12px; font-size:12px; }
             QTabWidget::pane { border:1px solid #2c4059; border-radius:8px; padding:4px; }
             QTabBar::tab { background:#162236; color:#9fb2cb; padding:12px 15px; border:0; margin:0 3px 4px 0; border-radius:6px; }
@@ -182,7 +216,7 @@ class MainWindow(QMainWindow):
         top = QHBoxLayout(self.toolbar)
         top.setContentsMargins(18, 12, 18, 12)
         identity = QVBoxLayout()
-        title = QLabel("视觉控制台")
+        title = QLabel(f"视觉控制台  v{APP_VERSION}")
         title.setObjectName("brand")
         subtitle = QLabel("实时预览 · 独立参数模块")
         subtitle.setObjectName("caption")
@@ -258,6 +292,9 @@ class MainWindow(QMainWindow):
             groups[key] = layout
         self.sliders = {}
         for name, path, lo, hi, step, dp, tip in SLIDERS:
+            if name.startswith("__隐藏__"):
+                # 只保留一个滑块占位，避免同步逻辑找不到
+                continue
             category = ("sensitivity" if path.startswith("aim.sens.") else
                         "tracking" if path.startswith("humanize.") else "target")
             layout = groups[category]
@@ -289,10 +326,11 @@ class MainWindow(QMainWindow):
             layout.addLayout(value_row)
             self.sliders[path] = (slider, spin)
             slider.valueChanged.connect(lambda v, p=path, l=lo, h=hi: self._on_slider(p, v, l, h))
+            slider.sliderReleased.connect(self._persist_parameters)
             spin.valueChanged.connect(lambda v, p=path: self._apply(p, float(v)))
         for key in ("target", "tracking", "sensitivity"):
             groups[key].addStretch()
-        note = QLabel("更改后可在下方保存。部分参数仍受武器方案预设影响，实测参考仅适用于历史三角洲样本。")
+        note = QLabel("命名方案位于「方案 / 开镜」；手动参数优先于武器预设。实测参考仅适用于历史三角洲样本。")
         note.setWordWrap(True)
         note.setObjectName("caption")
         aim_layout.addWidget(note)
@@ -308,18 +346,87 @@ class MainWindow(QMainWindow):
         for name, value in ZOOM_CHOICES:
             self.cb_zoom.addItem(name, value)
         self._select_by_data(self.cb_zoom, cfg.get_path("ads.force_zoom", "") or "")
-        self.cb_zoom.currentIndexChanged.connect(self.apply_zoom_force)
+        # 下拉框已下线：档位一律按开镜算（用户只有开镜打法）
+        cfg.set_path("ads.force_zoom", "ads")
         self.lbl_modes = QLabel(weapons.summary())
         self.lbl_modes.setWordWrap(True)
         self.lbl_modes.setObjectName("caption")
         preset = groups["preset"]
+        # 行为档位保留（切了要真的生效，见 apply_profile）；开镜档位下线，恒按开镜算。
         preset.addWidget(QLabel("行为档位"))
         preset.addWidget(self.cb_profile)
         preset.addWidget(self.lbl_profile)
-        preset.addWidget(QLabel("开镜档位覆盖"))
-        preset.addWidget(self.cb_zoom)
+        self.cb_zoom.hide()
         preset.addWidget(self.lbl_modes)
+        profile_box = QGroupBox("我的参数方案 · 按游戏保存")
+        profile_layout = QVBoxLayout(profile_box)
+        self.cb_saved_profile = QComboBox()
+        profile_layout.addWidget(self.cb_saved_profile)
+        profile_actions = QHBoxLayout()
+        self.btn_profile_apply = QPushButton("使用方案")
+        self.btn_profile_save = QPushButton("另存方案")
+        self.btn_profile_rename = QPushButton("重命名")
+        self.btn_profile_delete = QPushButton("删除")
+        for button, handler in ((self.btn_profile_apply, self.apply_saved_profile),
+                                (self.btn_profile_save, self.save_named_profile),
+                                (self.btn_profile_rename, self.rename_saved_profile),
+                                (self.btn_profile_delete, self.delete_saved_profile)):
+            button.clicked.connect(handler); profile_actions.addWidget(button)
+        profile_layout.addLayout(profile_actions)
+        self.profile_note = QLabel("保存当前参数和模型选择；不保存串口连接。使用方案会停止运行，保持无输出。")
+        self.profile_note.setWordWrap(True)
+        self.profile_note.setObjectName("caption")
+        profile_layout.addWidget(self.profile_note)
+        preset.addWidget(profile_box)
         preset.addStretch()
+
+        binding_page, binding_layout = page()
+        self.aim_tabs.addTab(binding_page, "按键规则")
+        self.chk_custom_bindings = QCheckBox("启用自定义按键（替代默认 F / G 模式）")
+        self.chk_custom_bindings.toggled.connect(self.toggle_custom_bindings)
+        binding_layout.addWidget(self.chk_custom_bindings)
+        self.chk_rule_trigger_master = QCheckBox("允许规则自动开火（总开关）")
+        self.chk_rule_trigger_master.setChecked(bool(cfg.get_path("trigger.enable", False)))
+        self.chk_rule_trigger_master.toggled.connect(self.toggle_trigger)
+        binding_layout.addWidget(self.chk_rule_trigger_master)
+        self.binding_table = QTableWidget(0, 4)
+        self.binding_table.setHorizontalHeaderLabels(["启用", "规则名称", "按键", "功能"])
+        self.binding_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.binding_table.setSelectionMode(QTableWidget.SingleSelection)
+        self.binding_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.binding_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.binding_table.horizontalHeader().setStretchLastSection(True)
+        self.binding_table.doubleClicked.connect(lambda *_: self.edit_binding())
+        binding_layout.addWidget(self.binding_table, 1)
+        binding_actions = QHBoxLayout()
+        for label, handler in (("新增", lambda: self.edit_binding(new=True)), ("编辑", self.edit_binding),
+                               ("删除", self.delete_binding), ("上移", lambda: self.move_binding(-1)),
+                               ("下移", lambda: self.move_binding(1))):
+            button = QPushButton(label); button.clicked.connect(handler); binding_actions.addWidget(button)
+        binding_layout.addLayout(binding_actions)
+        self.binding_note = QLabel("每条规则可单独设锁定、扳机和参数；按住生效，靠前优先。"
+                                   "MAKCU 模式直接读鼠标物理按键（左/右/中/后侧/前侧），"
+                                   "不需要游戏机键盘，也不需要 Windows 端程序。编辑规则会先停止运行。")
+        self.binding_note.setWordWrap(True); self.binding_note.setObjectName("caption")
+        binding_layout.addWidget(self.binding_note)
+
+        curve_page, curve_layout = page()
+        self.aim_tabs.addTab(curve_page, "瞄准曲线")
+        curve_form = QFormLayout()
+        self.cb_curve = QComboBox()
+        for key, label in hum_mod.CURVE_CHOICES: self.cb_curve.addItem(label, key)
+        self.curve_strength = QDoubleSpinBox(); self.curve_strength.setRange(0, 1); self.curve_strength.setSingleStep(.05); self.curve_strength.setDecimals(2)
+        self.curve_duration = QDoubleSpinBox(); self.curve_duration.setRange(.5, 2); self.curve_duration.setSingleStep(.1); self.curve_duration.setDecimals(2)
+        curve_form.addRow("拉枪进度曲线", self.cb_curve); curve_form.addRow("曲线强度（0 为线性）", self.curve_strength); curve_form.addRow("拉枪时长倍率", self.curve_duration)
+        curve_layout.addLayout(curve_form)
+        from src.ui_widgets import CurvePreview
+        self.curve_preview = CurvePreview(); curve_layout.addWidget(self.curve_preview, 1)
+        curve_note = QLabel("最小跃度默认在两端具有零速度、零加速度；余弦与平滑阶跃为另外两种缓入缓出形状。强度控制曲线与线性进度的混合，时长倍率控制快慢。这里只控制大幅拉枪进度，小误差跟枪仍使用速度和滤波设置。参数可按规则独立保存；没有反作弊安全性或不封号保证。")
+        curve_note.setWordWrap(True); curve_note.setObjectName("caption"); curve_layout.addWidget(curve_note)
+        self.cb_curve.currentIndexChanged.connect(self.change_curve)
+        self.curve_strength.valueChanged.connect(self.change_curve)
+        self.curve_duration.valueChanged.connect(self.change_curve)
+        self.refresh_curve_controls()
 
         model_page, model_layout = page()
         self.settings_tabs.addTab(model_page, "模型管理")
@@ -365,6 +472,21 @@ class MainWindow(QMainWindow):
 
         device_page, device_layout = page()
         self.settings_tabs.addTab(device_page, "设备与输入")
+        self.device_tabs = QTabWidget()
+        device_layout.addWidget(self.device_tabs)
+        capture_page, capture_layout = page()
+        output_page, output_layout = page()
+        input_page, input_page_layout = page()
+        self.device_tabs.addTab(output_page, "MAKCU / 输出")
+        self.device_tabs.addTab(capture_page, "采集")
+        self.device_tabs.addTab(input_page, "总开关")
+        from src.input_panel import MouseInputPanel
+        self.input_panel = MouseInputPanel(self)
+        self.device_tabs.insertTab(0, self.input_panel, "鼠标输入")
+        self.device_tabs.setCurrentIndex(0)
+        from src.windows_input_ui import WindowsInputPanel
+        self.windows_input_panel = WindowsInputPanel(self)
+        self.device_tabs.addTab(self.windows_input_panel, "Windows 桥")
         capture_box = QGroupBox("采集来源")
         capture_form = QFormLayout(capture_box)
         capture_form.setSpacing(14)
@@ -381,13 +503,54 @@ class MainWindow(QMainWindow):
         self.btn_bridge.clicked.connect(self.start_capture_bridge)
         self.btn_bridge_stop=QPushButton("停止采集桥")
         self.btn_bridge_stop.clicked.connect(self.stop_capture_bridge)
+        self.capture_status = QLabel("采集未启动；只枚举设备不会打开本机摄像头。")
+        self.capture_status.setWordWrap(True)
+        capture_form.addRow(self.capture_status)
         bridge_actions.addWidget(self.btn_bridge);bridge_actions.addWidget(self.btn_bridge_stop)
         capture_form.addRow(bridge_actions)
-        device_layout.addWidget(capture_box)
+        capture_layout.addWidget(capture_box)
+        capture_layout.addStretch()
+        output_box = QGroupBox("MAKCU 串口连接")
+        output_form = QFormLayout(output_box)
+        self.cb_output = QComboBox()
+        for key, label in (("null", "仅观察（无输出）"), ("makcu", "MAKCU 串口"),
+                           ("serial", "通用串口（使用配置文件）"), ("kmbox", "网络盒子（使用配置文件）")):
+            self.cb_output.addItem(label, key)
+        self._select_by_data(self.cb_output, cfg.get_path("output.backend", "null"))
+        output_form.addRow("输出方式", self.cb_output)
+        self.cb_makcu_port = QComboBox()
+        self.cb_makcu_port.setEditable(True)
+        self.cb_makcu_baud = QComboBox()
+        for baud in (4000000, 921600, 115200): self.cb_makcu_baud.addItem(str(baud), baud)
+        self._select_by_data(self.cb_makcu_baud, cfg.get_path("output.makcu.baud", 4000000))
+        output_form.addRow("实际串口", self.cb_makcu_port)
+        output_form.addRow("波特率", self.cb_makcu_baud)
+        output_actions = QHBoxLayout()
+        self.btn_makcu_refresh = QPushButton("刷新端口")
+        self.btn_makcu_connect = QPushButton("连接 / 校验")
+        self.btn_makcu_disconnect = QPushButton("断开 / 停用")
+        for button, handler in ((self.btn_makcu_refresh, self.refresh_makcu_ports),
+                                (self.btn_makcu_connect, self.connect_makcu),
+                                (self.btn_makcu_disconnect, self.disconnect_makcu)):
+            button.clicked.connect(handler); output_actions.addWidget(button)
+        output_form.addRow(output_actions)
+        self.makcu_status = QLabel("未连接。刷新只枚举串口；校验只查询设备身份和发送零位移，不点击鼠标。")
+        self.makcu_status.setWordWrap(True)
+        output_form.addRow(self.makcu_status)
+        output_layout.addWidget(output_box)
+        output_tip = QLabel("连接 Mac 的是 MAKCU 数据/控制口，不是鼠标输入口；用支持数据的 USB 线。未出现端口时检查线缆、数据口和设备驱动。校验通过只证明串口应答，不能证明游戏机已收到鼠标动作。启动时会重新握手；断开会停止输出。")
+        output_tip.setWordWrap(True)
+        output_tip.setObjectName("caption")
+        output_layout.addWidget(output_tip)
+        output_layout.addStretch()
+        self.cb_output.currentIndexChanged.connect(self.change_output)
+        self.cb_makcu_port.currentTextChanged.connect(self.makcu_settings_changed)
+        self.cb_makcu_baud.currentIndexChanged.connect(self.makcu_settings_changed)
         input_box = QGroupBox("输入与输出总开关")
         input_layout = QVBoxLayout(input_box)
         input_layout.setSpacing(16)
         self.chk_sim = QCheckBox("模拟按住触发键（仅用于调试）")
+        self.chk_sim.toggled.connect(self.toggle_simulation)
         self.cb_sim_mode = QComboBox()
         self.cb_sim_mode.addItem("步枪", "rifle")
         self.cb_sim_mode.addItem("狙击", "sniper")
@@ -405,12 +568,12 @@ class MainWindow(QMainWindow):
         self.chk_recoil.toggled.connect(self.toggle_recoil)
         input_layout.addWidget(self.chk_trigger)
         input_layout.addWidget(self.chk_recoil)
-        device_layout.addWidget(input_box)
+        input_page_layout.addWidget(input_box)
         device_note = QLabel("当前页只选择来源与开关；启动和停止始终位于顶部。模拟模式不代表真实硬件已连接。")
         device_note.setWordWrap(True)
         device_note.setObjectName("caption")
-        device_layout.addWidget(device_note)
-        device_layout.addStretch()
+        input_page_layout.addWidget(device_note)
+        input_page_layout.addStretch()
 
         state_page, state_layout = page()
         self.settings_tabs.addTab(state_page, "运行状态")
@@ -437,6 +600,9 @@ class MainWindow(QMainWindow):
         self.cb_game.currentIndexChanged.connect(self.change_game)
         self.show_model()
         self._update_profile_label()
+        self.refresh_saved_profiles()
+        self.refresh_bindings()
+        self.refresh_makcu_ports()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.on_tick)
         self.timer.start(max(16, int(1000 / float(cfg.get_path("ui.preview_fps", 30)))))
@@ -445,6 +611,9 @@ class MainWindow(QMainWindow):
 
     def emergency_stop(self) -> None:
         self.chk_sim.setChecked(False)
+        self._makcu_cancel = True
+        self._cancel_start = True
+        self._close_idle_makcu()
         if self.pipe is not None:
             self.pipe.pause(True)
             self.pipe._release_output()
@@ -483,6 +652,316 @@ class MainWindow(QMainWindow):
             sl.setValue(self._to_slider(val, row[2], row[3]))
             sl.blockSignals(False)
         if self.pipe is not None:self.pipe.set_parameter(path,val)
+        self._propagate_to_rules(path, float(val))
+
+    def _propagate_to_rules(self, path: str, value: float) -> None:
+        """手动调的参数必须同时写进当前游戏的按键规则。
+
+        规则自带一份参数，按下时会覆盖全局值 —— 不同步的话就会出现
+        "滑块拖了、圆圈也变了、一按左键又回到老值"。
+        """
+        try:
+            doc = ((self.cfg.get("bindings") or {}).get("games") or {}).get(
+                self.cb_game.currentData())
+            if doc:
+                for rule in doc.get("rules") or []:
+                    if path in (rule.get("parameters") or {}):
+                        rule["parameters"][path] = value
+            if self.pipe is not None and self.pipe.keys.custom:
+                for rule in self.pipe.keys.custom.get("rules") or []:
+                    if path in (rule.get("parameters") or {}):
+                        rule["parameters"][path] = value
+                if path in self.pipe._binding_parameters:
+                    self.pipe._binding_parameters[path] = value
+        except Exception:
+            pass
+
+    def _persist_parameters(self) -> None:
+        if self._busy_settings():
+            return
+        try:
+            self.cfg.save()
+            self.status.setText(f"参数已保存：搜索范围 {self.cfg.get_parameter('aim.fov_px'):.0f} 像素")
+        except Exception as exc:
+            self.status.setText(f"参数保存失败：{exc}")
+
+    # ------------------------------------------------------------ MAKCU / 命名方案
+    def _busy_settings(self):
+        return self._starter is not None or self._makcu_worker is not None or self._import_process is not None
+
+    def _close_idle_makcu(self):
+        if self._makcu_device is not None:
+            self._makcu_device.close(); self._makcu_device = None
+
+    def _sync_choices(self, cfg=None):
+        cfg = cfg if cfg is not None else self.cfg
+        for path, combo in (("capture.backend", self.cb_capture), ("detect.backend", self.cb_detect),
+                            ("output.backend", self.cb_output)):
+            cfg.set_path(path, combo.currentData())
+        cfg.set_path("output.makcu.port", self.cb_makcu_port.currentText().split(" · ", 1)[0].strip())
+        cfg.set_path("output.makcu.baud", self.cb_makcu_baud.currentData())
+        cfg.set_path("output.makcu.require_ack", True)
+        self.input_panel.sync_config()
+        model = self.current_model()
+        cfg.set_path("detect.model_id", model.id if model else "")
+        cfg.setdefault("game_models", {})[self.cb_game.currentData()] = model.id if model else ""
+
+    def refresh_makcu_ports(self):
+        from src.makcu_connection import list_makcu_ports
+        current = self.cb_makcu_port.currentText() or str(self.cfg.get_path("output.makcu.port", ""))
+        current = current.split(" · ", 1)[0]
+        self.cb_makcu_port.blockSignals(True)
+        self.cb_makcu_port.clear()
+        try:
+            rows = list_makcu_ports()
+            for row in rows: self.cb_makcu_port.addItem(row["port"] + " · " + row["description"], row["port"])
+            # Never guess which serial device is MAKCU, even if only one is attached.
+            self.cb_makcu_port.setEditText(current if current and not any(c in current for c in "*?[]") else "")
+            self.makcu_status.setText(f"枚举到 {len(rows)} 个串口，请选择 MAKCU 的实际数据口；尚未校验。")
+        except Exception as exc:
+            self.makcu_status.setText(f"串口枚举失败：{exc}")
+        finally: self.cb_makcu_port.blockSignals(False)
+
+    def makcu_settings_changed(self, *_):
+        if self._busy_settings(): return
+        if not self.stop_pipe(): return
+        self._close_idle_makcu()
+        self.makcu_status.setText("串口设置已更改，连接已释放；请重新连接校验。")
+
+    def change_output(self):
+        if self._busy_settings():
+            self.cb_output.blockSignals(True)
+            self._select_by_data(self.cb_output, self.cfg.get_path("output.backend", "null"))
+            self.cb_output.blockSignals(False)
+            self.status.setText("请等待连接或加载完成后更改输出")
+            return
+        if not self.stop_pipe(): return
+        self._close_idle_makcu()
+        self.cfg.set_path("output.backend", self.cb_output.currentData())
+        self.makcu_status.setText("输出方式已更改，运行已停止。选择 MAKCU 后先连接校验。")
+
+    def connect_makcu(self):
+        if self._busy_settings():
+            self.status.setText("请等待当前加载或连接完成"); return
+        if not self.stop_pipe(): return
+        self.chk_sim.setChecked(False)
+        self._close_idle_makcu()
+        self._select_by_data(self.cb_output, "makcu")
+        self._sync_choices()
+        self._makcu_cancel = False
+        self._makcu_worker = MakcuConnector(self.cfg["output"]["makcu"], self)
+        self.btn_makcu_connect.setEnabled(False)
+        self.cb_makcu_port.setEnabled(False); self.cb_makcu_baud.setEnabled(False)
+        self._makcu_worker.ready.connect(self._makcu_connected)
+        self._makcu_worker.failed.connect(lambda msg: self.makcu_status.setText("连接失败：" + msg))
+        self._makcu_worker.finished.connect(self._makcu_finished)
+        self.makcu_status.setText("正在识别设备与波特率，并校验完整应答；不会移动或点击鼠标。")
+        self._makcu_worker.start()
+
+    def _makcu_connected(self, device, ms):
+        if self._makcu_cancel or self._closing:
+            device.close(); self.makcu_status.setText("连接已取消，串口已释放。")
+            return
+        self._makcu_device = device
+        self._select_by_data(self.cb_makcu_baud, device.baud)
+        self.cfg.set_path("output.makcu.baud", device.baud)
+        self.makcu_status.setText(f"MAKCU 已连接：{device.port} @ {device.baud}，设备身份与零位移应答通过（{ms:.1f} 毫秒）。流水线未启动。")
+
+    def _makcu_finished(self):
+        worker = self._makcu_worker; self._makcu_worker = None
+        self.btn_makcu_connect.setEnabled(True)
+        self.cb_makcu_port.setEnabled(True); self.cb_makcu_baud.setEnabled(True)
+        if worker: worker.deleteLater()
+        if self._closing: QTimer.singleShot(0, self.close)
+
+    def disconnect_makcu(self):
+        self._makcu_cancel = True
+        self._cancel_start = True
+        if not self.stop_pipe(): return
+        self._close_idle_makcu()
+        self.cb_output.blockSignals(True); self._select_by_data(self.cb_output, "null"); self.cb_output.blockSignals(False)
+        self.cfg.set_path("output.backend", "null")
+        self.chk_sim.setChecked(False)
+        self.makcu_status.setText("已停用输出，正在进行的连接/加载也已取消；空闲串口已释放。")
+
+    def refresh_saved_profiles(self, selected=None):
+        self.cb_saved_profile.clear()
+        game = self.cb_game.currentData()
+        try:
+            for name in self.profile_store.names(game): self.cb_saved_profile.addItem(name, name)
+            selected = selected or (self.cfg.get("profile_selection") or {}).get(game)
+            if selected: self._select_by_data(self.cb_saved_profile, selected)
+            has = self.cb_saved_profile.count() > 0
+            for button in (self.btn_profile_apply, self.btn_profile_rename, self.btn_profile_delete): button.setEnabled(has)
+            if not has: self.cb_saved_profile.addItem("尚无方案，调整参数后点击另存方案", None)
+        except Exception as exc:
+            for button in (self.btn_profile_apply, self.btn_profile_rename, self.btn_profile_delete): button.setEnabled(False)
+            self.profile_note.setText(str(exc))
+
+    def save_named_profile(self):
+        if self._busy_settings(): self.status.setText("请等待当前任务结束再保存方案"); return
+        name, ok = QInputDialog.getText(self, "另存参数方案", "方案名称（当前游戏独立）", text=self.cb_saved_profile.currentData() or "")
+        if not ok: return
+        import copy
+        candidate = copy.deepcopy(self.cfg)
+        self._sync_choices(candidate)
+        for path, (_, spin) in self.sliders.items(): candidate.set_parameter(path, spin.value())
+        candidate.set_parameter("humanize.profile", self.cb_profile.currentData())
+        try:
+            overwrite = name.strip() in self.profile_store.names(self.cb_game.currentData())
+            if overwrite and QMessageBox.question(self, "覆盖方案", f"覆盖「{name.strip()}」？", QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes: return
+            saved = self.profile_store.save_profile(candidate, name, overwrite=overwrite)
+            self.cfg.setdefault("profile_selection", {})[self.cb_game.currentData()] = saved
+            self.cfg.save()
+            self.refresh_saved_profiles(saved)
+            self.profile_note.setText(f"已保存「{saved}」。方案包含当前参数与模型选择；不含硬件连接。")
+        except Exception as exc: self.profile_note.setText(f"方案未保存：{exc}")
+
+    def apply_saved_profile(self):
+        if self._busy_settings(): self.status.setText("请等待当前任务结束再切换方案"); return
+        name = self.cb_saved_profile.currentData()
+        if name is None: return
+        try:
+            candidate = self.profile_store.apply(self.cfg, name)
+            if not self.stop_pipe(): return
+            self._close_idle_makcu(); self.chk_sim.setChecked(False)
+            candidate.save()
+            self.cfg = candidate
+            for path, combo in (("detect.backend", self.cb_detect), ("ads.force_zoom", self.cb_zoom), ("output.backend", self.cb_output)):
+                combo.blockSignals(True); self._select_by_data(combo, self.cfg.get_path(path, "") or ""); combo.blockSignals(False)
+            self.refresh_models()
+            for _, path, lo, hi, *_ in SLIDERS:
+                if path not in self.sliders: continue
+                value = self.cfg.get_parameter(path); slider, spin = self.sliders[path]
+                slider.blockSignals(True); spin.blockSignals(True)
+                slider.setValue(self._to_slider(value, lo, hi)); spin.setValue(value)
+                slider.blockSignals(False); spin.blockSignals(False)
+            self.cb_profile.blockSignals(True); self._select_by_data(self.cb_profile, self.cfg.get_parameter("humanize.profile")); self.cb_profile.blockSignals(False)
+            for path, checkbox in (("trigger.enable", self.chk_trigger), ("recoil.enable", self.chk_recoil)):
+                checkbox.blockSignals(True); checkbox.setChecked(bool(self.cfg.get_path(path, False))); checkbox.blockSignals(False)
+            self._update_profile_label(); self.show_model(); self.refresh_bindings(); self.refresh_curve_controls()
+            self.chk_rule_trigger_master.blockSignals(True); self.chk_rule_trigger_master.setChecked(self.chk_trigger.isChecked()); self.chk_rule_trigger_master.blockSignals(False)
+            self.makcu_status.setText("使用方案已断开设备，保持无输出；如需 MAKCU 请显式重新连接。")
+            self.profile_note.setText(f"已使用「{name}」，参数已持久化。运行保持停止；模型仍须通过类别/可用性校验。")
+            self.status.setText(f"已使用方案「{name}」；输出已停止，启动前检查模型和设备。")
+        except Exception as exc: self.profile_note.setText(f"方案未应用：{exc}")
+
+    def rename_saved_profile(self):
+        if self._busy_settings(): return
+        old = self.cb_saved_profile.currentData()
+        if old is None: return
+        name, ok = QInputDialog.getText(self, "重命名方案", "新名称", text=old)
+        if not ok: return
+        try:
+            name = self.profile_store.rename(self.cb_game.currentData(), old, name)
+            self.cfg.setdefault("profile_selection", {})[self.cb_game.currentData()] = name
+            self.cfg.save(); self.refresh_saved_profiles(name)
+            self.profile_note.setText(f"方案已重命名为「{name}」。")
+        except Exception as exc: self.profile_note.setText(str(exc))
+
+    def delete_saved_profile(self):
+        if self._busy_settings(): return
+        name = self.cb_saved_profile.currentData()
+        if name is None: return
+        if QMessageBox.question(self, "删除方案", f"删除「{name}」？当前参数不会改变。", QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes: return
+        try:
+            self.profile_store.delete(self.cb_game.currentData(), name)
+            self.cfg.setdefault("profile_selection", {}).pop(self.cb_game.currentData(), None)
+            self.cfg.save(); self.refresh_saved_profiles()
+            self.profile_note.setText("方案已删除；当前参数未改变。")
+        except Exception as exc: self.profile_note.setText(str(exc))
+
+    # ------------------------------------------------------------ 自定义按键规则
+    def refresh_bindings(self):
+        from src.bindings import game_bindings, MOUSE_CHOICES
+        doc = game_bindings(self.cfg)
+        self.lbl_modes.setText("自定义按键已启用：锁定与扳机分别按规则列表取最高优先级；默认 F/G 模式暂不生效。"
+                               if doc["enable"] else weapons.summary())
+        self.chk_custom_bindings.blockSignals(True); self.chk_custom_bindings.setChecked(doc["enable"]); self.chk_custom_bindings.blockSignals(False)
+        self.binding_table.setRowCount(len(doc["rules"]))
+        labels = dict((key, label) for label, key in MOUSE_CHOICES)
+        for row, rule in enumerate(doc["rules"]):
+            values = ["是" if rule["enabled"] else "否", rule["name"], labels.get(rule["key"], rule["key"].upper()),
+                      {"aim": "仅锁定", "trigger": "仅扳机", "aim_trigger": "锁定 + 扳机"}[rule["action"]]]
+            for col, value in enumerate(values): self.binding_table.setItem(row, col, QTableWidgetItem(value))
+
+    def _commit_bindings(self, doc):
+        import copy
+        from src.bindings import validate_bindings
+        if self._busy_settings(): raise RuntimeError("请等待连接、加载或导入结束")
+        doc = validate_bindings(doc)
+        if str(self.cfg.get_path("hotkey.backend", "makcu")).lower() == "windows" and any(r["enabled"] and r["key"].startswith("mouse.extra") for r in doc["rules"]):
+            raise ValueError("Windows 标准输入不提供额外肩键编号；请将肩键映射为键盘键再录入")
+        if not self.stop_pipe(): raise RuntimeError("流水线未安全停止，未修改规则")
+        self._close_idle_makcu(); self.chk_sim.setChecked(False)
+        candidate = copy.deepcopy(self.cfg)
+        candidate.set_path("bindings.games." + self.cb_game.currentData(), doc)
+        candidate.save(); self.cfg = candidate; self.refresh_bindings()
+        self.binding_note.setText("规则已保存，运行已停止。每条规则参数独立；扳机还需总开关允许。"
+                                  "按键来源在「鼠标输入（MAKCU）」页选择。")
+
+    def toggle_custom_bindings(self, enabled):
+        from src.bindings import game_bindings
+        doc = game_bindings(self.cfg); doc["enable"] = enabled
+        try: self._commit_bindings(doc)
+        except Exception as exc:
+            self.refresh_bindings(); self.binding_note.setText(str(exc))
+
+    def edit_binding(self, checked=False, new=False):
+        from src.bindings import game_bindings, new_rule
+        from src.binding_editor import RuleEditor
+        if self._busy_settings(): self.binding_note.setText("请等待当前任务结束"); return
+        # Opening a key-capture dialog must not let the captured key operate a running output.
+        if not self.stop_pipe(): return
+        self._close_idle_makcu(); self.chk_sim.setChecked(False)
+        doc = game_bindings(self.cfg); row = self.binding_table.currentRow()
+        if not new and not 0 <= row < len(doc["rules"]): self.binding_note.setText("请先选择一条规则"); return
+        rule = new_rule(self.cfg) if new else doc["rules"][row]
+        remote = None
+        if str(self.cfg.get_path("hotkey.backend", "makcu")).lower() == "windows":
+            if not self.windows_input_panel.start_receiver():
+                self.binding_note.setText("请先在设备页配置 Windows 输入桥"); return
+            remote = self.windows_input_panel.receiver
+        dialog = RuleEditor(rule, SLIDERS, self, input_provider=remote,
+                            input_backend=str(self.cfg.get_path("hotkey.backend", "makcu")))
+        if dialog.exec() != QDialog.Accepted: return
+        if new: doc["rules"].append(dialog.rule); doc["enable"] = True
+        else: doc["rules"][row] = dialog.rule
+        try:
+            self._commit_bindings(doc)
+            self.binding_table.selectRow(len(doc["rules"]) - 1 if new else row)
+        except Exception as exc: self.binding_note.setText(str(exc))
+
+    def delete_binding(self):
+        from src.bindings import game_bindings
+        doc = game_bindings(self.cfg); row = self.binding_table.currentRow()
+        if not 0 <= row < len(doc["rules"]): return
+        if QMessageBox.question(self, "删除按键规则", "删除选中的规则？", QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes: return
+        del doc["rules"][row]
+        try: self._commit_bindings(doc)
+        except Exception as exc: self.binding_note.setText(str(exc))
+
+    def move_binding(self, delta):
+        from src.bindings import game_bindings
+        doc = game_bindings(self.cfg); row = self.binding_table.currentRow(); other = row + delta
+        if not 0 <= row < len(doc["rules"]) or not 0 <= other < len(doc["rules"]): return
+        doc["rules"][row], doc["rules"][other] = doc["rules"][other], doc["rules"][row]
+        try: self._commit_bindings(doc); self.binding_table.selectRow(other)
+        except Exception as exc: self.binding_note.setText(str(exc))
+
+    def refresh_curve_controls(self, values=None):
+        values = values or {"kind":self.cfg.get_parameter("humanize.curve.kind","min_jerk"), "strength":self.cfg.get_parameter("humanize.curve.strength",1.0), "duration_scale":self.cfg.get_parameter("humanize.curve.duration_scale",1.0)}
+        for widget in (self.cb_curve,self.curve_strength,self.curve_duration):widget.blockSignals(True)
+        self._select_by_data(self.cb_curve,values["kind"]);self.curve_strength.setValue(values["strength"]);self.curve_duration.setValue(values["duration_scale"])
+        for widget in (self.cb_curve,self.curve_strength,self.curve_duration):widget.blockSignals(False)
+        self.curve_preview.set_curve(values["kind"],values["strength"])
+
+    def change_curve(self):
+        values={"kind":self.cb_curve.currentData(),"strength":self.curve_strength.value(),"duration_scale":self.curve_duration.value()}
+        for key,value in values.items():
+            self.cfg.set_parameter("humanize.curve."+key,value)
+            if self.pipe is not None:self.pipe.set_parameter("humanize.curve."+key,value)
+        self.curve_preview.set_curve(values["kind"],values["strength"])
 
     # ------------------------------------------------------------ 档位
     def _update_profile_label(self) -> None:
@@ -496,15 +975,35 @@ class MainWindow(QMainWindow):
                 f"修正上限 {st['max_per_s']} 次/秒，拉枪限速 {st['max_speed_px_s']:.0f} 像素/秒")
 
     def apply_profile(self) -> None:
+        """切档位要真的改参数。
+
+        以前只写了一个 humanize.profile，而按键规则自带一整套参数，按下时把档位
+        覆盖回去，于是"选了激进什么都没变"。这里把该档位对应的死区/反应/单步
+        一起写进规则和运行中的流水线。
+        """
         key = self.cb_profile.currentData()
+        preset = hum_mod.PROFILES.get(key) or {}
         self.cfg.set_parameter("humanize.profile", key)
-        if self.pipe is not None:
-            self.pipe.set_profile(key)
+        if preset:
+            self._apply("aim.deadzone_px", float(preset.get("dz_exit", 2.0)))
+            # 直锁档的 reaction_mu 是 0（不等待），但流水线下限是 0.05，夹一下再写
+            self._apply("humanize.reaction_mu", max(0.05, min(0.6, float(preset.get("reaction_mu", 0.24)))))
+            speed = float(preset.get("max_speed_px_s", 1500.0))
+            step = max(8.0, min(60.0, round(speed / 60.0)))
+            self._apply("humanize.max_step_hip", step)
+            self._apply("humanize.max_step_ads", step)
+            self._propagate_to_rules("humanize.profile", key)
+            if self.pipe is not None:
+                self.pipe.set_parameter("humanize.profile", key)
+                if self.pipe.keys.custom:
+                    for rule in self.pipe.keys.custom.get("rules") or []:
+                        rule["parameters"]["humanize.profile"] = key
+                self.pipe._binding_parameters["humanize.profile"] = key
         self._update_profile_label()
-        self.status.setText(f"行为档位：{self.cb_profile.currentText()}")
+        self.status.setText(f"行为档位：{self.cb_profile.currentText()}（参数已同步到规则）")
 
     def apply_zoom_force(self) -> None:
-        val = self.cb_zoom.currentData() or None
+        val = "ads"
         if self.pipe is not None and self.pipe.ads is not None:
             self.pipe.ads.force_zoom = val
         self.cfg.set_path("ads.force_zoom", val)
@@ -534,7 +1033,11 @@ class MainWindow(QMainWindow):
             self.cb_game.setItemText(index, f"{game.name} · {n} 个模型" + (" · 待导入" if not n else ""))
 
     def change_game(self) -> None:
-        self.stop_pipe()
+        if self._busy_settings():
+            self.cb_game.blockSignals(True); self._select_by_data(self.cb_game, self.cfg.get_path("game.id")); self.cb_game.blockSignals(False)
+            self.status.setText("请等待当前任务结束再切换游戏"); return
+        if not self.stop_pipe(): return
+        self._close_idle_makcu()
         game_id = self.cb_game.currentData()
         self.cfg.set_path("game.id", game_id)
         self.refresh_models()
@@ -543,6 +1046,7 @@ class MainWindow(QMainWindow):
         # A previous game's path must never become an implicit fallback for a new game.
         self.cfg.set_path("detect.onnx.path", model.file if model else "")
         for name,path,lo,hi,step,dp,tip in SLIDERS:
+            if path not in self.sliders: continue
             value=float(self.cfg.get_parameter(path,lo));slider,spin=self.sliders[path]
             slider.blockSignals(True);spin.blockSignals(True)
             slider.setValue(self._to_slider(value,lo,hi));spin.setValue(value)
@@ -552,18 +1056,29 @@ class MainWindow(QMainWindow):
         self.cb_profile.blockSignals(False)
         self._update_profile_label()
         self.show_model()
+        self.refresh_saved_profiles()
+        self.refresh_bindings()
+        self.refresh_curve_controls()
         self.view.setText("已切换游戏，输出已停止。选择并应用模型后再启动。")
         self.status.setText("游戏切换已停止运行；新分类没有模型时可使用模拟检测预览。")
 
     def save_configuration(self) -> None:
+        if self._busy_settings(): self.status.setText("请等待当前任务结束再保存配置"); return
+        self.input_panel.sync_config()
+        self.windows_input_panel.sync_config()
+        self._sync_choices()
         model = self.current_model()
         self.cfg.set_path("game.id", self.cb_game.currentData())
         self.cfg.set_path("detect.model_id", model.id if model else "")
         self.cfg.setdefault("game_models",{})[self.cb_game.currentData()]=model.id if model else ""
-        path = self.cfg.save()
-        self.status.setText(f"已保存配置：{path}")
+        try:
+            path = self.cfg.save()
+            self.status.setText(f"已保存配置：{path}；命名方案请在「方案 / 开镜」中另存。")
+        except Exception as exc: self.status.setText(f"配置未保存：{exc}")
 
     def toggle_trigger(self, checked: bool) -> None:
+        for checkbox in (self.chk_trigger, self.chk_rule_trigger_master):
+            checkbox.blockSignals(True); checkbox.setChecked(checked); checkbox.blockSignals(False)
         self.cfg.set_path("trigger.enable", checked)
         if self.pipe is not None:self.pipe.cfg.set_path("trigger.enable",checked)
         if self.pipe is not None and not checked:
@@ -572,8 +1087,33 @@ class MainWindow(QMainWindow):
             self.pipe.output.click(False)
 
     def toggle_recoil(self, checked: bool) -> None:
+        """后坐力补偿总开关：规则里那道门、运行中的流水线都要一起改，否则按了没反应。"""
         self.cfg.set_path("recoil.enable", checked)
-        if self.pipe is not None:self.pipe.cfg.set_path("recoil.enable",checked)
+        try:
+            for box in (self.chk_recoil, getattr(self, "chk_recoil_mouse", None)):
+                if box is not None:
+                    box.blockSignals(True); box.setChecked(checked); box.blockSignals(False)
+            doc = ((self.cfg.get("bindings") or {}).get("games") or {}).get(self.cb_game.currentData())
+            if doc:
+                for rule in doc.get("rules") or []:
+                    rule["recoil"] = checked
+        except Exception:
+            pass
+        if self.pipe is not None:
+            self.pipe.cfg.set_path("recoil.enable", checked)
+            if self.pipe.keys.custom:
+                for rule in self.pipe.keys.custom.get("rules") or []:
+                    rule["recoil"] = checked
+            if self.pipe.mode_cfg:
+                self.pipe.mode_cfg["recoil"] = checked
+            self.pipe._recoil_since = 0.0
+        self.status.setText(("后坐力补偿：开（按住开火时按设定速度下压）" if checked
+                             else "后坐力补偿：关"))
+
+    def toggle_simulation(self, checked):
+        if checked and self.cb_output.currentData() != "null":
+            self.chk_sim.blockSignals(True); self.chk_sim.setChecked(False); self.chk_sim.blockSignals(False)
+            self.status.setText("真实输出模式禁止模拟按住；请切换到仅观察。")
 
     def change_sim_mode(self) -> None:
         if self.pipe is not None:
@@ -811,24 +1351,44 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ 采集
     def check_capture(self) -> None:
         st = perm.camera_status()
-        if st["authorized"]:
-            lines = ["可用画面设备："]
-            for d in st["devices"]:
-                lines.append(f"  第 {d['index']} 号：{d['w']}x{d['h']} @{d['fps']}帧")
-            lines.append("\n如果采集桥没在跑：双击「启动全部.command」")
-            self.txt_model.setPlainText("\n".join(lines))
-        else:
-            self.txt_model.setPlainText(
-                "❌ 当前进程没有相机权限\n\n" + st["hint"] +
-                "\n\n正确的用法是双击「启动全部.command」——采集跑在终端里，那里有权限。")
+        lines = [f"相机授权：{st.get('authorization', 'unknown')}（仅枚举，不开流）"]
+        lines += [f"{d['name']} · {d['uniqueID']}" for d in st["devices"]]
+        lines.append(st["hint"])
+        self.capture_status.setText("\n".join(lines))
 
     # ------------------------------------------------------------ 运行
     def start_pipe(self, background: bool = True) -> None:
-        if self._starter is not None or self._import_process is not None:
-            self.status.setText("正在加载或导入，请等待当前任务完成")
+        if self._busy_settings():
+            self.status.setText("正在连接、加载或导入，请等待当前任务完成")
             return
         if not self.stop_pipe():return
+        self._close_idle_makcu()
+        self.input_panel.sync_config()
+        self.windows_input_panel.sync_config()
+        backend_in = str(self.cfg.get_path("hotkey.backend", "makcu")).lower()
+        if backend_in == "makcu" and self.cb_output.currentData() != "makcu":
+            self.status.setText("输入来源是 MAKCU 鼠标，但输出方式不是 MAKCU 串口：输入和输出必须共用同一个端口。请到「MAKCU / 输出」页选择并连接。")
+            return
+        if backend_in == "windows" and not self.windows_input_panel.start_receiver():
+            self.status.setText("Windows 输入接收未启动，请先完成设备页配对"); return
+        self._sync_choices()
+        if self.cb_output.currentData() != "null" and (self.chk_sim.isChecked() or self.cb_capture.currentData() == "mock" or self.cb_detect.currentData() == "mock"):
+            self.status.setText("模拟画面/检测/触发只允许无输出；先切换为仅观察，再运行模拟测试。")
+            return
         cap_key = self.cb_capture.currentData()
+        if cap_key == "uvc" and sys.platform == "darwin":
+            self._select_by_data(self.cb_capture,"bridge")
+            cap_key = "bridge"  # macOS GUI never opens numeric OpenCV camera indexes.
+        if cap_key == "bridge":
+            if self._bridge_process is None:
+                self._pending_start = True
+                self.start_capture_bridge()
+                self.view.setText("正在启动采集卡；收到真实首帧后会自动开始，不用再点一次启动。")
+                return
+            if not self._bridge_ready:
+                self._pending_start = True
+                self.view.setText("采集进程已启动，正在等采集卡真实首帧；收到后自动开始。不会回退本机摄像头。")
+                return
         det_key = self.cb_detect.currentData()
         self.cfg.set_path("capture.backend", cap_key)
         self.cfg.set_path("detect.backend", det_key)
@@ -846,6 +1406,9 @@ class MainWindow(QMainWindow):
                 pipe=AimPipeline(self.cfg)
                 self.pipe=pipe
                 if not pipe.output.open():raise RuntimeError("输出设备打开失败")
+                if pipe.output.backend_name == "makcu":
+                    from src.makcu_connection import verify_connection
+                    verify_connection(pipe.output.backend)
                 pipe.keys.sim_hold=self.chk_sim.isChecked()
                 pipe.keys.sim_mode=self.cb_sim_mode.currentData() or "rifle"
                 pipe.start();self.view.setText("运行中…")
@@ -853,6 +1416,7 @@ class MainWindow(QMainWindow):
                 self.stop_pipe();self.view.setText(f"启动失败，输出已停止：{exc}")
             return
         self._cancel_start=False
+        self.cb_makcu_port.setEnabled(False); self.cb_makcu_baud.setEnabled(False)
         self.btn_start.setEnabled(False);self.cb_game.setEnabled(False)
         self.view.setText("正在后台加载模型和采集…界面可继续操作，停止可取消启动。")
         self._starter=PipelineStarter(self.cfg,self.chk_sim.isChecked(),self.cb_sim_mode.currentData() or "rifle",self)
@@ -862,11 +1426,15 @@ class MainWindow(QMainWindow):
         self._starter.start()
 
     def _pipeline_ready(self, pipe):
+        if not self._cancel_start and not self._closing:
+            self._keep_awake(True)
         if self._cancel_start or self._closing:
             pipe.stop();self.view.setText("启动已取消，输出保持停止")
         else:
             self.pipe=pipe
-            try:pipe.start();self.view.setText("运行中…")
+            try:
+                pipe.start();self.view.setText("运行中…")
+                if pipe.output.backend_name == "makcu": self.makcu_status.setText(f"运行中：{pipe.output.backend.port} @ {pipe.output.backend.baud}；启动握手通过。")
             except Exception as exc:
                 self.stop_pipe();self.view.setText(f"启动失败，输出已停止：{exc}")
 
@@ -876,11 +1444,14 @@ class MainWindow(QMainWindow):
     def _pipeline_start_finished(self):
         thread=self._starter;self._starter=None
         self.btn_start.setEnabled(True)
+        self.cb_makcu_port.setEnabled(True); self.cb_makcu_baud.setEnabled(True)
         self.cb_game.setEnabled(self._import_process is None)
         if thread is not None:thread.deleteLater()
         if self._closing:QTimer.singleShot(0,self.close)
 
     def stop_pipe(self) -> bool:
+        self._pending_start = False
+        self._keep_awake(False)
         if self._starter is not None:self._cancel_start=True
         if self.pipe is not None:
             try:self.pipe.stop()
@@ -888,37 +1459,108 @@ class MainWindow(QMainWindow):
                 self.status.setText(f"正在安全停止：{exc}")
                 return False
             self.pipe=None
+            if hasattr(self, "makcu_status"): self.makcu_status.setText("运行已停止，流水线串口已释放。")
+        # 停止后必须清空预览：旧画面留着会被误判成"采集卡冻结"
+        try:
+            self.view.setPixmap(QPixmap())
+            self.view.setText("已停止（画面已清空，不是采集冻结）")
+            if hasattr(self, "input_panel"):
+                self.input_panel.update_live(None)
+        except Exception:
+            pass
         return True
+
+    def _keep_awake(self, on: bool) -> None:
+        if on:
+            if self._caffeinate is not None:
+                return
+            try:
+                process = QProcess(self)
+                process.setProgram("/usr/bin/caffeinate")
+                process.setArguments(["-d", "-i", "-w", str(os.getpid())])
+                process.start()
+                self._caffeinate = process
+                self.status.setText("已阻止显示器休眠（运行期间不会熄屏）")
+            except Exception as exc:
+                self.status.setText(f"阻止休眠失败：{exc}")
+        else:
+            if self._caffeinate is not None:
+                try:
+                    self._caffeinate.kill()
+                    self._caffeinate.waitForFinished(500)
+                except Exception:
+                    pass
+                self._caffeinate = None
 
     def start_capture_bridge(self):
         if self._bridge_process is not None:return
         from src.runtime import task_command
         bridge=self.cfg.get("capture",{}).get("bridge",{})
-        program,args=task_command("capture-server",["--source","uvc","--index","auto","--fps","120","--transport","shm",
+        program,args=task_command("capture-server",["--source","uvc","--device-name",str(bridge.get("device_name","Live Gamer Ultra-Video")),
+            "--width",str(bridge.get("width",1920)),"--height",str(bridge.get("height",1080)),
+            "--fps",str(bridge.get("fps",60)),"--transport","shm",
             "--socket",str(bridge.get("socket","/tmp/dfaim_capture.sock")),"--shm",str(bridge.get("shm_path","/tmp/dfaim_frame.shm"))])
+        if bridge.get("device_uid"):args += ["--device-uid",str(bridge["device_uid"])]
+        self._bridge_buffer=b"";self._bridge_ready=False;self._bridge_last_error=""
         process=QProcess(self);self._bridge_process=process
         process.setWorkingDirectory(str(ROOT));process.setProcessChannelMode(QProcess.MergedChannels)
         self._bridge_log=(ROOT/"logs/capture-bridge.log");self._bridge_log.parent.mkdir(exist_ok=True)
         process.readyReadStandardOutput.connect(self._capture_bridge_log)
         process.finished.connect(self._capture_bridge_finished)
         process.errorOccurred.connect(lambda error:self._capture_bridge_finished() if error==QProcess.ProcessError.FailedToStart else None)
-        process.start(program,args);self.status.setText("采集桥启动中；如系统请求相机权限，请自行选择是否授权。")
+        process.start(program,args)
+        self.capture_status.setText("采集桥启动中；目标GC553，等待真实首帧。不会改动Windows显示设置。")
+        self.status.setText("采集桥启动中；不会自动授予相机权限或改用本机摄像头。")
+
+    def _continue_pending_start(self):
+        if not self._pending_start:
+            return
+        self._pending_start = False
+        self.status.setText("采集卡首帧已到，自动开始运行…")
+        QTimer.singleShot(300, self.start_pipe)
 
     def _capture_bridge_log(self):
         if self._bridge_process is None:return
-        text=bytes(self._bridge_process.readAllStandardOutput()).decode("utf-8",errors="replace")
+        raw=bytes(self._bridge_process.readAllStandardOutput())
+        text=raw.decode("utf-8",errors="replace")
         with self._bridge_log.open("a") as stream:stream.write(text)
-        if "shm ready" in text:self.status.setText("采集桥已就绪；选择采集桥来源后手动启动。")
+        self._bridge_buffer += raw
+        while b"\n" in self._bridge_buffer:
+            line,self._bridge_buffer=self._bridge_buffer.split(b"\n",1)
+            self._capture_bridge_event(line.decode("utf-8",errors="replace"))
+
+    def _capture_bridge_event(self,line):
+        try:event=json.loads(line)
+        except (ValueError,TypeError):return
+        kind=event.get("event")
+        if kind=="ready":
+            self._bridge_ready=True
+            self._continue_pending_start()
+            self.capture_status.setText(f"GC553真实首帧已到：{event['width']}×{event['height']}；可以点击顶部启动。")
+        elif kind=="stats":
+            self._bridge_ready=True
+            self._continue_pending_start()
+            fps=float(event.get('measured_fps',0))
+            self.capture_status.setText(f"GC553采集实测 {fps:.2f} 帧/秒 · {event.get('frames',0)}帧 · 丢帧回调 {event.get('dropped_callbacks',0)}（不是端到端延迟）")
+        elif kind in ("waiting","configured","permission"):
+            if kind=="waiting":self._bridge_ready=False
+            self.capture_status.setText(event.get("message","等待真实视频帧"))
+        elif kind=="error":
+            self._bridge_last_error=event.get("message","采集启动失败")
+            self._pending_start=False
+            self._bridge_ready=False;self.capture_status.setText(self._bridge_last_error)
 
     def _capture_bridge_finished(self,*args):
-        process=self._bridge_process;self._bridge_process=None
+        if self._bridge_process is not None:self._capture_bridge_log()
+        process=self._bridge_process;self._bridge_process=None;self._bridge_ready=False
         if process is not None:process.deleteLater()
-        self.status.setText("采集桥已退出，详情见日志；不会自动改用模拟画面。")
+        message=self._bridge_last_error or "采集桥已退出，未改用本机摄像头或模拟画面。"
+        self.capture_status.setText(message);self.status.setText(message)
 
     def stop_capture_bridge(self):
         if self._bridge_process is not None:
             process=self._bridge_process;process.terminate()
-            QTimer.singleShot(1000,lambda:process.kill() if self._bridge_process is process else None)
+            QTimer.singleShot(4000,lambda:process.kill() if self._bridge_process is process else None)
 
     def toggle_pause(self) -> None:
         if self.pipe:
@@ -927,10 +1569,15 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ 刷新
     def on_tick(self) -> None:
         if self.pipe is None:
+            if hasattr(self, "input_panel"):
+                self.input_panel.update_live(None)
             return
-        self.pipe.keys.sim_hold = self.chk_sim.isChecked()
+        self.pipe.keys.sim_hold = self.chk_sim.isChecked() and self.pipe.output.backend_name == "null"
         res = self.pipe.read_result()
         snap = self.pipe.snapshot(res)
+        if hasattr(self, "input_panel"):
+            self.input_panel.update_live(snap)
+        if not self.cb_curve.hasFocus() and not self.curve_strength.hasFocus() and not self.curve_duration.hasFocus(): self.refresh_curve_controls(snap["curve"])
         for path,value in snap.get("effective_parameters",{}).items():
             if path not in self.sliders:continue
             slider,spin=self.sliders[path]
@@ -979,6 +1626,8 @@ class MainWindow(QMainWindow):
             frames = cap_stats.get("shm_frames") or cap_stats.get("bridge_frames")
             tr = cap_stats.get("shm_transit_ms") or cap_stats.get("transit_ms")
             bridge_info = f" ｜ 采集帧数 {frames} ｜ 传输 {tr}毫秒"
+            if cap_stats.get("producer_fps") is not None:
+                bridge_info += f" ｜ 采集实测 {cap_stats['producer_fps']:.2f}帧/秒"
 
         zoom_cn_map = {"hip": "腰射", "ads": "开镜", "scope2": "2倍镜",
                        "scope4": "4倍镜", "scope6": "6倍镜"}
@@ -991,6 +1640,12 @@ class MainWindow(QMainWindow):
             f"｜ 端到端 {lat['total_ms']:.0f}毫秒 ｜ 修正 {snap.get('emit_rate', 0):.0f}次/秒 "
             f"｜ 处理 {lat['fps']:.0f}帧/秒"
             f"{bridge_info}")
+        input_info = snap.get("input") or {}
+        if snap.get("input_backend") == "makcu":
+            held = "、".join(input_info.get("keys") or []) or "无"
+            self.status.setText(self.status.text() +
+                                f" ｜ 鼠标 {held}" +
+                                ("" if input_info.get("fresh", True) else " ｜ 按键数据过期，输出已停"))
         if snap.get("fault"):
             self.status.setText("故障保护：" + snap["fault"] + "\n" + self.status.text())
         if self.fallback_note:
@@ -1011,6 +1666,7 @@ class MainWindow(QMainWindow):
             f"当前模式    {snap.get('mode_label') or '未按键'}",
             f"锁定目标    #{snap['target_id']} 部位 {PART_CN.get(snap['part'], snap['part'])}",
             f"瞄准误差    {snap['err_px']} 像素",
+            f"目标点抖动  {snap.get('jitter_px', 0):.2f} 像素  ← 越小越稳，>3 说明在被框抖带着走",
             f"跟踪目标    {snap['tracks']} 个（本帧检测到 {snap['dets']} 个）",
             f"本帧下发    {snap['counts']} 计数",
             f"已处理帧数  {snap['steps']}",
@@ -1032,14 +1688,21 @@ class MainWindow(QMainWindow):
 
         self._log_tick += 1
         if self._log_tick % 60 == 0:
-            print(f"[app] 帧={snap['steps']} 修正={lat['fps']:.0f}/秒 "
+            held = "、".join((snap.get("input") or {}).get("keys") or []) or "无"
+            print(f"[app] 帧={snap['steps']} 处理={lat['fps']:.0f}/秒 "
                   f"预览帧龄={self._preview_age:.0f}毫秒 开镜={snap['zoom']} "
-                  f"状态={snap['state']} 目标数={snap['tracks']} "
-                  f"修正={snap.get('emit_rate', 0):.0f}/秒 处理={lat['fps']:.0f}/秒 "
-                  f"推理={lat['detect']:.1f}毫秒 端到端={lat['total_ms']:.1f}毫秒 "
-                  f"档位={snap['profile']}", flush=True)
+                  f"状态={snap['state']} 目标数={snap['tracks']} 已锁定={snap['target_id']} "
+                  f"误差={snap['err_px']:.1f}px 目标点抖动={snap.get('jitter_px', 0):.1f}px 下发={snap['counts']} "
+                  f"下发速率={snap.get('emit_rate', 0):.0f}/秒 推理={lat['detect']:.1f}毫秒 "
+                  f"端到端={lat['total_ms']:.1f}毫秒 档位={snap['profile']} "
+                  f"模式={snap.get('mode_label')} 按住={held} armed={snap['armed']} "
+                  f"暂停={snap['paused']} 故障={snap.get('fault') or '无'}", flush=True)
 
     def closeEvent(self, ev) -> None:  # noqa: N802
+        if self._makcu_worker is not None:
+            self._closing = True; self._makcu_cancel = True
+            ev.ignore(); return
+        self._close_idle_makcu()
         if self._starter is not None:
             self._closing=True;self._cancel_start=True
             self.status.setText("加载正在取消，完成安全清理后关闭")
@@ -1049,9 +1712,10 @@ class MainWindow(QMainWindow):
             ev.ignore()
             return
         if not self.stop_pipe():ev.ignore();return
+        self.windows_input_panel.close_receiver()
         if self._bridge_process is not None:
             process=self._bridge_process;process.terminate()
-            if not process.waitForFinished(1500):process.kill();process.waitForFinished(500)
+            if not process.waitForFinished(4000):process.kill();process.waitForFinished(500)
         super().closeEvent(ev)
 
 
@@ -1063,6 +1727,7 @@ def selftest(cfg, seconds: float) -> int:
     # 自检用固定场景，避免"目标刚好不在视野内"导致结果随机
     if str(cfg.get_path("capture.backend")) == "mock":
         cfg.set_path("capture.mock.spawn_near_center", True)
+    cfg.set_path("bindings.games." + cfg.get_path("game.id", "delta_force"), {"enable": False, "rules": []})
     pipe = AimPipeline(cfg)
     pipe.output.open()
     pipe.keys.sim_hold = True

@@ -87,7 +87,11 @@ class SafetyTests(unittest.TestCase):
             def move(self,x,y):self.calls.append((x,y));return False
             def click(self,down):self.calls.append(down);return False
         out=AimOutput({},Sensitivity({}));out.backend=Reject()
-        self.assertEqual(out.move_px(10,0),(0,0));self.assertEqual(out.sent_px,(0,0));self.assertEqual(out.out_x,0);self.assertTrue(out.faulted)
+        self.assertEqual(out.move_px(10,0),(0,0));self.assertEqual(out.sent_px,(0,0));self.assertEqual(out.out_x,0)
+        # 单次失败不再立即判死（会自愈），但绝不能算成功；连续失败到阈值才停
+        self.assertFalse(out.faulted)
+        for _ in range(out.fail_limit-1):out.move_px(10,0)
+        self.assertTrue(out.faulted)
         out.click(True);out.click(True);self.assertEqual(out.backend.calls.count(True),0);self.assertFalse(out._last_click)
         out.click(False);out.click(False);self.assertEqual(out.backend.calls.count(False),2)
     def test_watchdog_release_without_frames(self):
@@ -100,14 +104,29 @@ class SafetyTests(unittest.TestCase):
     def test_watchdog_polls_pause_key_without_frames(self):
         import threading,time
         p=self.make()
+        pause=p.keys.pause_key
         class PressPause:
-            def pressed(self,key):return key=='f8'
+            def pressed(self,key):return key==pause
             def close(self):pass
         p.keys.provider=PressPause();p.stale_timeout_s=10;p.keys.sim_hold=True;p.output.click(True);p._firing=True
         try:
-            thread=threading.Thread(target=p._watchdog);thread.start();time.sleep(.05);p._stop.set();thread.join(1)
+            # 总开关改成"长按 0.55 秒"才切换，所以要按住足够久
+            thread=threading.Thread(target=p._watchdog);thread.start();time.sleep(1.0);p._stop.set();thread.join(1)
             self.assertTrue(p.keys.paused);self.assertFalse(p._firing)
         finally:p.stop()
+    def test_short_pause_click_does_not_pause(self):
+        import threading,time
+        p=self.make()
+        class PressPause:
+            def pressed(self,key):return key==p.keys.pause_key
+            def close(self):pass
+        p.keys.provider=PressPause();p.stale_timeout_s=10
+        try:
+            thread=threading.Thread(target=p._watchdog);thread.start();time.sleep(.2);p._stop.set();thread.join(1)
+            # 滚轮误触一下不该把整个锁定关掉
+            self.assertFalse(p.keys.paused)
+        finally:p.stop()
+
     def test_shm_latest_frame_and_close(self):
         from src.shm import ShmWriter,ShmReader
         import numpy as np
@@ -159,3 +178,35 @@ class ArchiveAndFeatureTests(unittest.TestCase):
         self.assertNotIn('ONNX元数据',text)
 
 if __name__=='__main__':unittest.main()
+
+
+class StaleRecoveryTests(unittest.TestCase):
+    """采集瞬断后必须自动恢复；用户手动暂停不能被自动解除。"""
+
+    def test_stale_fault_auto_clears(self):
+        import threading, time
+        from src import config as cfg_mod
+        from src.pipeline import AimPipeline
+        cfg = cfg_mod.load(ROOT / "configs/config.yaml")
+        for key, value in (("capture.backend", "mock"), ("detect.backend", "mock"),
+                           ("output.backend", "null"), ("hotkey.backend", "none")):
+            cfg.set_path(key, value)
+        pipe = AimPipeline(cfg)
+        try:
+            pipe.stale_timeout_s = 0.05
+            pipe._last_frame_seen = time.perf_counter() - 1.0
+            thread = threading.Thread(target=pipe._watchdog, daemon=True)
+            thread.start()
+            time.sleep(0.15)
+            self.assertTrue(pipe.keys.paused)
+            self.assertIn("采集断流", pipe._fault)
+            # 画面持续回来才叫恢复；只戳一次时间戳 50ms 后又会重新判定断流
+            end = time.perf_counter() + 0.2
+            while time.perf_counter() < end:
+                pipe._last_frame_seen = time.perf_counter()
+                time.sleep(0.01)
+            pipe._stop.set(); thread.join(1)
+            self.assertFalse(pipe.keys.paused)
+            self.assertEqual(pipe._fault, "")
+        finally:
+            pipe.stop()

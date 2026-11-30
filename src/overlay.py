@@ -106,7 +106,15 @@ def draw_debug(img: np.ndarray, tracks=None, aim=None, zoom_state=None,
     def S(v):
         return int(round(v * sc))
 
-    fov = float((cfg.get("aim") or {}).get("fov_px", 300))
+    # 圆圈必须画"当前真正生效"的搜索半径：hud 里带的是流水线里的实时值。
+    # 以前读 cfg["aim"]["fov_px"]，那是出厂默认，滑块怎么改圆圈都不动。
+    hud_fov = (hud or {}).get("fov_px")
+    if hud_fov is not None:
+        fov = float(hud_fov)
+    else:
+        getter = getattr(cfg, "get_parameter", None)
+        fov = float(getter("aim.fov_px", 300) if callable(getter)
+                    else (cfg.get("aim") or {}).get("fov_px", 300))
     if (cfg.get("hud") or {}).get("show_fov", True):
         cv2.circle(out, (cx, cy), S(fov), (90, 90, 90), 1, cv2.LINE_AA)
 

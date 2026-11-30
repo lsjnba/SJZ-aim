@@ -61,3 +61,25 @@ class SpaciousComboBox(QComboBox):
         cx,cy=self.width()-17,self.height()/2
         painter.drawLine(QPointF(cx-4,cy-2),QPointF(cx,cy+2))
         painter.drawLine(QPointF(cx,cy+2),QPointF(cx+4,cy-2))
+
+
+class CurvePreview(__import__('PySide6.QtWidgets',fromlist=['QWidget']).QWidget):
+    def __init__(self,parent=None):
+        super().__init__(parent);self.kind="min_jerk";self.strength=1.0;self.setMinimumHeight(180)
+    def set_curve(self,kind,strength):self.kind=kind;self.strength=strength;self.update()
+    def paintEvent(self,event):
+        from PySide6.QtGui import QPainter,QPainterPath
+        from .humanize import curve_progress
+        painter=QPainter(self);painter.setRenderHint(QPainter.Antialiasing)
+        box=self.rect().adjusted(42,12,-20,-32);painter.fillRect(box,QColor("#142236"))
+        painter.setPen(QPen(QColor("#30445c"),1))
+        for i in range(5):
+            x=box.left()+box.width()*i/4;y=box.bottom()-box.height()*i/4
+            painter.drawLine(QPointF(x,box.top()),QPointF(x,box.bottom()));painter.drawLine(QPointF(box.left(),y),QPointF(box.right(),y))
+        painter.setPen(QPen(QColor("#708096"),1,Qt.DashLine));painter.drawLine(box.bottomLeft(),box.topRight())
+        path=QPainterPath();path.moveTo(box.left(),box.bottom())
+        for i in range(1,101):
+            u=i/100;path.lineTo(box.left()+u*box.width(),box.bottom()-curve_progress(u,self.kind,self.strength)*box.height())
+        painter.setPen(QPen(QColor("#79dfc5"),3));painter.drawPath(path)
+        painter.setPen(QColor("#afc2d7"));painter.drawText(4,20,"进度");painter.drawText(box.right()-60,self.height()-6,"时间 →")
+        painter.end()

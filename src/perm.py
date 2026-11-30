@@ -1,74 +1,44 @@
-"""采集权限 / 设备枚举。
-
-macOS 的摄像头权限（TCC）是给「宿主 App」的，不是给 python 的：
-    System Settings -> Privacy & Security -> Camera -> 勾上你运行 DSH 的那个 App
-没授权时 OpenCV 只会打印 "not authorized to capture video"，isOpened() 一律 False。
-"""
+"""Read-only named video-device enumeration. Never open cameras to discover them."""
 from __future__ import annotations
-
+import json
 import subprocess
 import time
-
-try:
-    import cv2
-except Exception:  # pragma: no cover
-    cv2 = None
+from .runtime import native_capture_path
 
 SETTINGS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"
 
+def device_metadata() -> dict:
+    helper = native_capture_path()
+    if not helper.is_file():
+        raise RuntimeError("缺少原生采集组件；源码版请运行 bash packaging/build_capture_native.sh，安装版请重新构建安装包。")
+    result = subprocess.run([str(helper), "--list-devices"], capture_output=True, text=True, timeout=10)
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip() or "设备枚举失败")
+    return json.loads(result.stdout)
 
 def list_devices(max_index: int = 4) -> list[dict]:
-    """逐个 index 试开，返回能用的设备。没权限时返回空列表。"""
-    out: list[dict] = []
-    if cv2 is None:
-        return out
-    for i in range(max_index):
-        cap = cv2.VideoCapture(i, cv2.CAP_AVFOUNDATION)
-        try:
-            if not cap.isOpened():
-                continue
-            ok, frame = cap.read()
-            out.append({
-                "index": i,
-                "w": int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
-                "h": int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)),
-                "fps": round(float(cap.get(cv2.CAP_PROP_FPS)), 1),
-                "ok": bool(ok),
-                "mean": round(float(frame.mean()), 1) if ok and frame is not None else None,
-            })
-        finally:
-            cap.release()
-    return out
-
+    # Keep the old argument, but never probe indexes or truncate device identities.
+    return device_metadata()["devices"]
 
 def camera_status() -> dict:
-    devs = list_devices()
-    if devs:
-        return {"authorized": True, "devices": devs, "hint": ""}
-    # 没设备：可能是没授权，也可能真没插
-    hw = subprocess.run(["system_profiler", "SPCameraDataType"],
-                        capture_output=True, text=True).stdout
-    has_cam = "Live Gamer" in hw or "FaceTime" in hw
-    if has_cam:
-        hint = ("系统能看到摄像头设备，但进程没有相机权限。\n"
-                "打开 系统设置 → 隐私与安全性 → 相机，勾上正在运行 DSH 的 App，"
-                "然后重启该 App。")
-    else:
-        hint = "系统里没看到任何视频设备：先确认采集卡/摄像头插好。"
-    return {"authorized": False, "devices": [], "hint": hint,
-            "hardware_visible": has_cam}
-
+    try:
+        meta = device_metadata()
+        authorized = meta["authorization"] == "authorized"
+        return {"authorized": authorized, "devices": meta["devices"],
+                "hardware_visible": bool(meta["devices"]), "authorization": meta["authorization"],
+                "hint": ("仅枚举设备，未打开摄像头；有设备不等于收到视频帧。" if authorized else
+                         "当前采集宿主没有相机授权；如需使用，请手动在系统相机权限中授权。不会自动修改权限。")}
+    except Exception as exc:
+        return {"authorized": False, "devices": [], "authorization": "unknown", "hint": str(exc)}
 
 def open_camera_settings() -> None:
     subprocess.run(["open", SETTINGS_URL])
 
-
 def wait_for_camera(seconds: float = 8.0, interval: float = 0.7) -> dict:
-    """触发一次授权弹窗后轮询，用户点允许就能马上继续。"""
-    deadline = time.time() + seconds
-    while time.time() < deadline:
-        st = camera_status()
-        if st["authorized"]:
-            return st
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        status = camera_status()
+        if status["authorized"]:
+            return status
         time.sleep(interval)
     return camera_status()
