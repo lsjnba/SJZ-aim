@@ -264,14 +264,17 @@ class AimLoop:
         _boost_thread()
         next_t = MONO()
         while not self._stop.is_set():
-            next_t += self.dt
             self._tick(MONO())
-            while True:
-                rem = next_t - MONO()
-                if rem <= 0:
-                    break
-                if rem > 0.0015:
-                    time.sleep(rem - 0.0012)
+            next_t += self.dt
+            now = MONO()
+            if next_t <= now:
+                # 串口应答/调度已经错过时隙：跳到下一条未来时隙，
+                # 不用紧循环追补过期 tick，也不改弹道/下发限速计算。
+                missed = math.floor((now - next_t) / self.dt) + 1
+                next_t += missed * self.dt
+            # 默认1ms时隙也必须阻塞并释放GIL；旧版仅在>1.5ms时sleep，
+            # 导致1kHz下未按键也持续空转，拖慢检测/界面。stop可立即唤醒。
+            self._stop.wait(max(next_t - now, 0.0))
 
     def _tick(self, now: float) -> None:
         with self._lock:

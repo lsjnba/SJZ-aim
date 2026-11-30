@@ -170,3 +170,8 @@ Windows 只能跑 41 项纯 Python 测试（其余 6 个模块依赖 fcntl）；
 `--selftest` + `tools/smoke_test.py` + `unittest discover` + `python src/aim_loop.py`。
 回滚：`aim_loop.enable: false` 即回到 0.3.3 逻辑，无需改代码。
 详见 `docs/aim-loop-20261130.md`。
+
+
+## 2026-11-30 0.3.5：控制环调度修复
+
+仅修`AimLoop._run`的1kHz Python空转：改为可中断阻塞等待，超时跳过过期时隙。保留0.3.4锁定算法/参数，用户配置不改。已确认空转导致同模型检测约30→100ms；实战手感待验收。旧默认参数校验范围问题未修，不能称全套测试通过。见 `docs/scheduler-fix-20261130.md`。

@@ -4,7 +4,7 @@ import json,os,shutil,sys,tempfile
 from pathlib import Path
 
 APP_NAME='视觉控制台'
-APP_VERSION='0.3.4'
+APP_VERSION='0.3.5'
 BUNDLE_ID='com.lsjnba.sjzaim'
 SOURCE_ROOT=Path(__file__).resolve().parents[1]
 
