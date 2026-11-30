@@ -452,6 +452,10 @@ class AimPipeline:
 
         # 跟踪
         with self.latency.measure("track"):
+            # 直锁快拉会让框在相邻检测帧跨出原IoU范围；当前帧已有新框时，
+            # 不再额外等第二帧确认。仍只选本帧检测，漏检不向缓存框发轨迹。
+            self.tracker.min_hits = (1 if self.humanizer.direct and self.aim_loop is not None
+                                     else int((self.cfg.get("tracker") or {}).get("min_hits", 2)))
             tracks = self.tracker.update(dets, ts)
             self.predictor.update(tracks, ts)
 
