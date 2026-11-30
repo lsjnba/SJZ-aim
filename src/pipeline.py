@@ -444,7 +444,7 @@ class AimPipeline:
         with self.latency.measure("target"):
             aim = self.selector.select(tracks, self.shape, ts, self.predictor,
                                        self.latency.total_ms,
-                                       all_tracks=self.tracker.tracks)
+                                       all_tracks=self.tracker.tracks, raw_point=self.humanizer.direct)
 
         # 行为
         with self.latency.measure("humanize"):
@@ -486,6 +486,10 @@ class AimPipeline:
                 dy = (cmd.dy_px if lock_active else 0.0) + rdy
                 dx, dy = self.output.move_px(dx, dy, zoom, max_step)
                 counts = (dx, dy)
+                if self.humanizer.direct and (dx or dy):
+                    # sent_px只在后端成功应答后非零；按真实发送时刻记账。
+                    self.humanizer.note_direct_output(*self.output.sent_px,
+                                                     max(time.perf_counter(), ts), zoom)
                 self._feed_back(dx, dy, zoom)
             firing = self._trigger(aim, ts, armed)
             # 不再叠加旧逐发pattern：避免和手动下压重复补偿或绕过许可组合。

@@ -230,7 +230,14 @@ class TargetSelector:
     def select(self, tracks: list[Track], shape: tuple[int, int], ts: float,
                predictor: TrackPredictor | None = None,
                latency_ms: float = 30.0,
-               all_tracks: list[Track] | None = None) -> AimTarget | None:
+               all_tracks: list[Track] | None = None,
+               raw_point: bool = False) -> AimTarget | None:
+        if raw_point:
+            # 快拉只对本帧确认看到的目标输出，不向缓存框做大步捕获。
+            tracks = [t for t in tracks if t.misses == 0]
+            if not tracks:
+                self.current_id = None
+                return None
         if not tracks:
             # 目标刚丢一两帧：继续按最后已知位置输出，别立刻松开（松开就会重置反应延迟）
             held = self._stale_hold(shape, ts)
@@ -247,6 +254,9 @@ class TargetSelector:
             if best is None or s > best[0]:
                 best = (s, t)
         if best is None:
+            if raw_point:
+                self.current_id = None
+                return None
             held = self._stale_hold(shape, ts)
             if held is not None:
                 return held
@@ -274,14 +284,15 @@ class TargetSelector:
         px, py = t.det.cx, self._part_y(t, part)
         predicted = False
         vx = vy = 0.0
-        if predictor is not None:
+        if predictor is not None and not raw_point:
             kx, ky, vx, vy = predictor.predict(t, latency_ms)
             # 只借预测的 x 和纵向修正，纵向按部位锚点重算，避免预测把准星推到头顶外
             dxp = kx - t.det.cx
             px = t.det.cx + max(min(dxp, t.det.w), -t.det.w)
             predicted = abs(dxp) > 0.5
-        px, py = self._smooth_point(t.id, px, py, ts)
-        vx, vy = self._ab_vel
+        if not raw_point:
+            px, py = self._smooth_point(t.id, px, py, ts)
+            vx, vy = self._ab_vel
         self._cache[t.id] = (t, part)
         aim = AimTarget(track=t, point_x=px, point_y=py, part=part, score=score,
                         dist_px=math.hypot(px - cx, py - cy),

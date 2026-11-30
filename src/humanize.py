@@ -32,7 +32,7 @@ PROFILES: dict[str, dict] = {
     },
     "direct": {
         "label": "直锁",
-        "desc": "不做反应延迟、不做开锁冷却、不故意打偏、不加抖动；每帧按比例把准星压到目标点上。要的就是锁得住。",
+        "desc": "大误差快速捕获瞄点，近点阻尼；成功位移回传前不重复修正。不加反应延迟、冷却或抖动。",
         "smooth_min_cutoff": 12.0, "smooth_beta": 0.5,
         "dz_enter": 1.2, "dz_exit": 0.5,
         "sched_min_ms": 0.0, "sched_max_ms": 0.0, "max_per_s": 240,
@@ -191,6 +191,17 @@ class Humanizer:
         # 每帧最多走掉剩余误差的这个比例。没有这个上限，帧间隔一变大（低帧率）
         # alpha 会饱和到 1.0 = 零阻尼，灵敏度差一点就会无限振荡。
         self.direct_alpha_max = float(cfg.get("direct_alpha_max", 0.5))
+        # 直锁2：已确认位移在回传画面中出现前，先从待修正误差中扣除。
+        # 默认80ms仅为合成延迟覆盖值，真实位移/采集反馈时延仍须实测。
+        self.direct_feedback_s = float(cfg.get("direct_feedback_ms", 80.0)) / 1000.0
+        self.direct_capture_px = float(cfg.get("direct_capture_px", 18.0))
+        if not (0.0 <= self.direct_feedback_s <= .2):
+            raise ValueError("直锁反馈窗口必须在0–200毫秒")
+        if not (2.0 <= self.direct_capture_px <= 100.0):
+            raise ValueError("直锁快拉阈值必须在2–100像素")
+        self._direct_pending = deque(maxlen=128)
+        self._direct_zoom = None
+
         # 振荡自检：误差在运动方向上的投影反复变号 = 过冲，自动降增益
         self._osc_scale = 1.0
         self._proj_signs: list[int] = []
@@ -295,7 +306,7 @@ class Humanizer:
     def step(self, err_x: float, err_y: float, ts: float, zoom: str = "hip",
              target_id: int | None = None,
              vel_x: float = 0.0, vel_y: float = 0.0) -> AimCommand:
-        dt = max(ts - self._last_ts, 1e-4) if self._last_ts else 1 / 120.0
+        dt = max(ts - self._last_ts, 1e-4) if self._last_ts else (1 / 60.0 if self.direct else 1 / 120.0)
         self._last_ts = ts
         key = "ads" if zoom != "hip" else "hip"
 
@@ -423,88 +434,63 @@ class Humanizer:
         return AimCommand(dx, dy, "track", err_px=raw_amp, miss=self._miss)
 
     # ---------------- 直锁：比例追踪 ----------------
+    def note_direct_output(self, dx_px: float, dy_px: float, sent_ts: float,
+                           zoom: str = "hip") -> None:
+        """只登记已经成功发送的实际量化位移；失败/仅请求不能算反馈。"""
+        if not self.direct or not all(math.isfinite(v) for v in (dx_px, dy_px, sent_ts)):
+            return
+        key = "ads" if zoom != "hip" else "hip"
+        if self._direct_zoom != key:
+            self._direct_pending.clear()
+            self._direct_zoom = key
+        if dx_px or dy_px:
+            self._direct_pending.append((sent_ts, dx_px, dy_px))
+
     def _step_direct(self, err_x: float, err_y: float, ts: float, dt: float,
                      key: str, vel_x: float = 0.0, vel_y: float = 0.0) -> AimCommand:
-        """远快近慢的比例追踪：每帧压掉剩余误差的固定比例。
-
-        为什么不用"单帧限幅"：限幅在误差大时把每帧都截成同一个数 -> 纯匀速冲过去，
-        手感是"直勾勾平移"。这里改成 step = 误差 × (dt/tau)：误差越大，单帧走得越多，
-        速度随距离线性衰减，且 step 永远小于剩余误差，所以不会越过目标点来回打摆。
-        """
-        self._oe_x.min_cutoff = self._oe_y.min_cutoff = self.direct_smooth
-        sx = self._oe_x(err_x, dt)
-        sy = self._oe_y(err_y, dt)
+        """快拉捕获＋近点阻尼；不再对大误差全程低比例、双重平滑。"""
+        if not all(math.isfinite(v) for v in (err_x, err_y, ts, dt, vel_x, vel_y)):
+            return AimCommand(0., 0., "hold")
+        if self._direct_zoom != key:
+            self._direct_pending.clear()
+            self._direct_zoom = key
+        while self._direct_pending and ts - self._direct_pending[0][0] >= self.direct_feedback_s:
+            self._direct_pending.popleft()
+        pending_x = sum(v[1] for v in self._direct_pending)
+        pending_y = sum(v[2] for v in self._direct_pending)
+        # 回传还没显示的位移不可再发一遍。预算只会减少当前修正，
+        # 不能凭预测把准星向测量误差的反方向推，或放大反向误差。
+        sx = 0. if err_x * pending_x < 0 else min(max(err_x - pending_x, min(0., err_x)), max(0., err_x))
+        sy = 0. if err_y * pending_y < 0 else min(max(err_y - pending_y, min(0., err_y)), max(0., err_y))
         amp = math.hypot(sx, sy)
         raw = math.hypot(err_x, err_y)
-
-        # 位置贴住不等于目标静止：先计算本帧速度前馈，不能在死区内把它吞掉。
-        fx = fy = 0.0
-        if self.direct_ff > 0.0:
-            fx = max(min(vel_x, self.direct_ff_max_px_s), -self.direct_ff_max_px_s) * dt * self.direct_ff
-            fy = max(min(vel_y, self.direct_ff_max_px_s), -self.direct_ff_max_px_s) * dt * self.direct_ff
-        if amp <= self.dz_exit:
-            self._in_dz = True
-            # 沿用现有死区抑制静止/小速度噪声；明显移动时只前馈，不叠加位置修正。
-            if math.hypot(fx, fy) <= self.dz_exit:
-                return AimCommand(0.0, 0.0, "hold", err_px=raw)
-            sx = sy = amp = 0.0
+        speed = min(max(float(self.ease[key]), .05), 1.)
+        if amp > self.direct_capture_px:
+            # 远处直通最新瞄点；跟枪速度现在真实参与直锁。
+            # 0.05→52.5%，1→100%，当前用户0.8974→94.87%。
+            alpha = .5 + .5 * speed
+            self._oe_x.reset(); self._oe_y.reset()
         else:
-            self._in_dz = False
-
-        tau = max(self.direct_tau_ms, 8.0) / 1000.0
-        alpha = min(dt / tau, self.direct_alpha_max) * self.direct_gain
-
-        # 过冲自检：把"剩余误差"投影到上一次的移动方向上。
-        # 投影变号说明已经越过目标点，连续翻转就把增益压下来。
-        if self._dir_c is not None:
-            proj = err_x * self._dir_c[0] + err_y * self._dir_c[1]
-            if abs(proj) > self.dz_exit:
-                self._proj_signs.append(1 if proj > 0 else -1)
-                if len(self._proj_signs) > 6:
-                    self._proj_signs.pop(0)
-                flips = sum(1 for a, b in zip(self._proj_signs, self._proj_signs[1:]) if a != b)
-                if flips >= 2:
-                    self._osc_scale = max(0.35, self._osc_scale * 0.75)   # 过冲：变柔
-                elif flips == 0:
-                    self._osc_scale = min(1.0, self._osc_scale * 1.03 + 0.01)  # 稳：慢慢恢复
-        alpha *= self._osc_scale
-        step = amp * alpha
-        if dt > 1e-5 and step / dt > self.direct_max_speed:
-            step = self.direct_max_speed * dt
-        if step > self.direct_max_step:
-            step = self.direct_max_step
-        step = min(step, amp)                      # 永不越过目标点
-
-        k = step / max(amp, 1e-6)
-        dx, dy = sx * k, sy * k
-
-        # 速度前馈：目标每秒移动多少像素，准星就同步移动多少。
-        # 纯比例控制对移动目标必然有稳态滞后（误差 = 速度/增益），
-        # 加前馈后滞后接近 0 —— 这才是"吸附感"，而不是靠把增益拉满。
-        if fx or fy:
-            total = math.hypot(dx + fx, dy + fy)
-            if total > self.max_step[key] > 0:
-                sc = self.max_step[key] / total
-                dx, dy = (dx + fx) * sc, (dy + fy) * sc
-            else:
-                dx, dy = dx + fx, dy + fy
-
-        # 方向锁定：路径歪歪扭扭的根源是"每帧按抖动的框重算方向"。
-        # 这里把方向做成有惯性的：新方向与原方向夹角小于约 30° 就继续走原方向，
-        # 只有目标真的换了方位才翻转。贴脸（<10px）时放开，允许细修。
-        m = math.hypot(dx, dy)
-        if m > 1e-6:
-            ux, uy = dx / m, dy / m
-            if amp < self.direct_dir_release_px:
-                self._dir_c = None
-            elif self._dir_c is None or (ux * self._dir_c[0] + uy * self._dir_c[1]) < self.direct_dir_cos:
-                self._dir_c = (ux, uy)
-            else:
-                ux, uy = self._dir_c
-                dx, dy = ux * m, uy * m
-
+            # 贴近后才阻尼；不继承旧的永久降增益/方向锁状态。
+            alpha = min(.6, max(.15, .6 * speed))
+        dx, dy = sx * alpha, sy * alpha
+        if amp <= self.dz_exit:
+            dx = dy = 0.
+        # 独立调用者可提供已消除自身镜头运动的速度；流水线的快拉
+        # 使用最新框位置，不把自己拉枪造成的屏幕速度当目标速度。
+        fx = max(min(vel_x, self.direct_ff_max_px_s), -self.direct_ff_max_px_s) * dt * self.direct_ff
+        fy = max(min(vel_y, self.direct_ff_max_px_s), -self.direct_ff_max_px_s) * dt * self.direct_ff
+        if math.hypot(fx, fy) > self.dz_exit:
+            dx += fx; dy += fy
+        distance = math.hypot(dx, dy)
+        limit = min(self.direct_max_step, self.direct_max_speed * max(dt, 1 / 120.),
+                    self.max_step[key] if self.max_step[key] > 0 else float("inf"))
+        if distance > limit > 0:
+            dx *= limit / distance; dy *= limit / distance
+        if abs(dx) + abs(dy) <= 1e-6:
+            return AimCommand(0., 0., "hold", err_px=raw)
         self._emit_times.append(ts)
-        while self._emit_times and self._emit_times[0] < ts - 1.0:
+        while self._emit_times and self._emit_times[0] < ts - 1.:
             self._emit_times.popleft()
         return AimCommand(dx, dy, "track", err_px=raw)
 
@@ -550,6 +536,8 @@ class Humanizer:
         self._last_state = "idle"
 
     def reset(self) -> None:
+        self._direct_pending.clear()
+        self._direct_zoom = None
         self._start = time.perf_counter()
         self._tid = None
         self._flick = None

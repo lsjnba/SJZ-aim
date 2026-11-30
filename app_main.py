@@ -79,11 +79,11 @@ SLIDERS = [
     ("__隐藏__每步上限（腰射）", "humanize.max_step_hip", 4, 80, 1, 0,
      "一次修正最多移动多少像素，越小越平滑"),
     ("每步上限（像素）", "humanize.max_step_ads", 4, 120, 1, 0,
-     "同上，开镜状态用"),
+     "直锁大误差快速捕获；调大更快，贴近后自动小幅修正。实机需校准灵敏度"),
     ("__隐藏__跟枪速度（腰射）", "humanize.ease_hip", 0.05, 1.0, 0.01, 2,
-     "每帧吃掉误差的比例，越大越跟手、越容易过冲"),
+     "直锁：快拉比例52.5%–100%，贴近后阻尼；其他档位为每帧修正比例"),
     ("跟枪速度", "humanize.ease_ads", 0.05, 1.0, 0.01, 2,
-     "同上，开镜状态用"),
+     "直锁大误差快速捕获；调大更快，贴近后自动小幅修正。实机需校准灵敏度"),
     ("反应延迟中位数（秒）", "humanize.reaction_mu", 0.05, 0.6, 0.01, 2,
      "从发现目标到开始修正的时间，按对数正态分布随机"),
     ("瞄准部位纵向比例", "aim.part.aim_y_ratio_body", 0.0, 0.9, 0.01, 2,
@@ -451,7 +451,7 @@ class MainWindow(QMainWindow):
         curve_layout.addLayout(curve_form)
         from src.ui_widgets import CurvePreview
         self.curve_preview = CurvePreview(); curve_layout.addWidget(self.curve_preview, 1)
-        curve_note = QLabel("最小跃度默认在两端具有零速度、零加速度；余弦与平滑阶跃为另外两种缓入缓出形状。强度控制曲线与线性进度的混合，时长倍率控制快慢。这里只控制大幅拉枪进度，小误差跟枪仍使用速度和滤波设置。参数可按规则独立保存；没有反作弊安全性或不封号保证。")
+        curve_note = QLabel("直锁档不使用这些进度曲线；直锁快慢请调跟枪速度和每步上限。以下仅作用于其他档位：最小跃度默认在两端具有零速度、零加速度；余弦与平滑阶跃为另外两种缓入缓出形状。强度控制曲线与线性进度的混合，时长倍率控制快慢。这里只控制大幅拉枪进度，小误差跟枪仍使用速度和滤波设置。参数可按规则独立保存；没有反作弊安全性或不封号保证。")
         curve_note.setWordWrap(True); curve_note.setObjectName("caption"); curve_layout.addWidget(curve_note)
         self.cb_curve.currentIndexChanged.connect(self.change_curve)
         self.curve_strength.valueChanged.connect(self.change_curve)
